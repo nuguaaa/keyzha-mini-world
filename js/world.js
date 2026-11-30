@@ -43,6 +43,8 @@ class DioramaWorld {
     this.houseWindows = [];
     this.doorMesh = null;
     this.interiorFireLight = null;
+    this.collectiblePhotoMeshes = [];
+    this.galleryPhotoMeshes = {};
 
     this.init();
   }
@@ -90,6 +92,10 @@ class DioramaWorld {
     this.buildCourtyardAndProps();
     this.buildVillageInteractiveProps();
     this.buildGardenGazebo();
+    this.buildWestRiverParkEnrichment();
+    this.buildArcadeLawnEnrichment();
+    this.buildCourtyardEnrichment();
+    this.buildCollectiblePhotoMeshes();
     this.buildTreesAndFoliage();
     this.buildInteriorRoom();
 
@@ -1026,31 +1032,32 @@ class DioramaWorld {
     deckPath.receiveShadow = true;
     courtGroup.add(deckPath);
 
-    // B. Peti Kayu Pelataran dengan Surat Sambutan (Box Sambutan di Taman Depan Bawah: X = 0.5, Z = 5.2)
+    // B. Peti Kayu Pelataran dengan Surat Sambutan (Box Sambutan di Taman Depan: X = -0.2, Z = 5.2)
     const crateMat = new THREE.MeshLambertMaterial({ map: tg.getCrateLetterTexture() });
     const crate = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.9, 1.0), crateMat);
-    crate.position.set(0.5, 0.45, 5.2);
+    crate.position.set(-0.2, 0.45, 5.2);
     crate.castShadow = true;
     crate.receiveShadow = true;
     courtGroup.add(crate);
     this.crateMesh = crate;
 
-    // C. Papan Kayu Petunjuk di Samping Peti Sambutan
+    // C. Papan Kayu Petunjuk Terpisah Rapi dari Peti Sambutan (X = 2.4, Z = 4.8)
     const postMat = new THREE.MeshLambertMaterial({ color: "#4a2e1b" });
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.2), postMat);
-    post.position.set(1.6, 0.6, 5.2);
+    post.position.set(2.4, 0.6, 4.8);
     post.castShadow = true;
     courtGroup.add(post);
 
     const signMat = new THREE.MeshLambertMaterial({ map: tg.getSignboardTexture("PETUNJUK") });
     const board = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.5), signMat);
-    board.position.set(1.6, 1.0, 5.2);
+    board.position.set(2.4, 1.0, 4.8);
+    board.rotation.y = -0.15;
     board.castShadow = true;
     courtGroup.add(board);
 
-    // D. Bangku Kayu Taman Santai (Di Sudut Barat Daya Lapang)
+    // D. Bangku Kayu Taman Santai Lapang (Di Sisi Jalan Barat: X = -5.2, Z = 4.0)
     const benchGroup = new THREE.Group();
-    benchGroup.position.set(-4.8, 0, 4.5);
+    benchGroup.position.set(-5.2, 0, 4.0);
 
     const benchMat = new THREE.MeshLambertMaterial({ color: "#543724" });
     const benchSeat = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, 0.5), benchMat);
@@ -1070,11 +1077,11 @@ class DioramaWorld {
       benchGroup.add(leg);
     });
     courtGroup.add(benchGroup);
-    this.exteriorColliders.push({ minX: -5.8, maxX: -3.8, minZ: 4.1, maxZ: 4.9 });
+    this.exteriorColliders.push({ minX: -6.2, maxX: -4.2, minZ: 3.6, maxZ: 4.4 });
 
     // E. Tata Letak Lampu Taman Berdiri yang Rapi, Lapang & Estetik (Bebas Halangan)
     // 1. Sudut Barat Taman Depan (Sisi Kotak Surat & Bangku)
-    this.createLampPost(-6.0, 5.8, 0);
+    this.createLampPost(-6.0, 6.2, 0);
     // 2. Sudut Timur Taman Depan (Sisi Mading Desa)
     this.createLampPost(6.0, 5.8, 0);
     // 3. Ujung Timur Jembatan Kayu Sungai (Lampu Hub dengan PointLight)
@@ -1090,9 +1097,9 @@ class DioramaWorld {
 
     this.exteriorGroup.add(courtGroup);
 
-    // Collider Peti Sambutan & Papan Petunjuk
-    this.exteriorColliders.push({ minX: -0.2, maxX: 1.2, minZ: 4.6, maxZ: 5.8 });  // Peti Sambutan
-    this.exteriorColliders.push({ minX: 1.3, maxX: 2.0, minZ: 4.8, maxZ: 5.6 });   // Papan Petunjuk
+    // Collider Peti Sambutan & Papan Petunjuk (Jarak Bebas Tanpa Tumpang Tindih)
+    this.exteriorColliders.push({ minX: -0.9, maxX: 0.5, minZ: 4.6, maxZ: 5.8 });  // Peti Sambutan
+    this.exteriorColliders.push({ minX: 2.1, maxX: 2.7, minZ: 4.4, maxZ: 5.2 });   // Papan Petunjuk
   }
 
   // --- 5.5. OBJEK INTERAKTIF DESA TAMBAHAN (KOTAK SURAT, SUMUR TUA, MADING DESA, DLL) ---
@@ -1102,9 +1109,10 @@ class DioramaWorld {
     const woodMat = new THREE.MeshLambertMaterial({ color: "#543724" });
     const darkTimberMat = new THREE.MeshLambertMaterial({ color: "#3d2211" });
 
-    // 1. Kotak Surat Kayu Pedesaan (Letterbox) di Sisi Barat Jalan Depan (X = -3.5, Z = 5.0)
+    // 1. Kotak Surat Kayu Pedesaan (Letterbox) di Tepi Jalan Depan Barat (X = -2.6, Z = 6.2, Bebas Halangan dari Bangku)
     const mailboxGroup = new THREE.Group();
-    mailboxGroup.position.set(-3.5, 0, 5.0);
+    mailboxGroup.position.set(-2.6, 0, 6.2);
+    mailboxGroup.rotation.y = -Math.PI / 4;
 
     // Tiang penyangga kayu
     const mbPost = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 1.15), woodMat);
@@ -1133,7 +1141,7 @@ class DioramaWorld {
     mailboxGroup.add(mbFlag);
 
     villagePropsGroup.add(mailboxGroup);
-    this.exteriorColliders.push({ minX: -3.8, maxX: -3.2, minZ: 4.7, maxZ: 5.3 });
+    this.exteriorColliders.push({ minX: -2.9, maxX: -2.3, minZ: 5.9, maxZ: 6.5 });
 
     // 2. Papan Informasi Warga (Mading Desa) di Sisi Timur Jalan Depan (X = 5.5, Z = 6.2)
     const madingGroup = new THREE.Group();
@@ -1256,9 +1264,9 @@ class DioramaWorld {
     villagePropsGroup.add(wellGroup);
     this.exteriorColliders.push({ minX: wx - 1.3, maxX: wx + 1.3, minZ: wz - 1.3, maxZ: wz + 1.3 });
 
-    // 4. Keranjang Piknik Buah di Bangku Taman Depan (X = -4.8, Z = 4.5, Y = 0.5)
+    // 4. Keranjang Piknik Buah di Tikar Piknik Tepi Sungai (X = -7.5, Z = 3.5, Y = 0.05)
     const basketGroup = new THREE.Group();
-    basketGroup.position.set(-4.8, 0.5, 4.5);
+    basketGroup.position.set(-7.5, 0.05, 3.5);
 
     const basketMat = new THREE.MeshLambertMaterial({ color: "#9c6644" });
     const basketBody = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.28, 0.34), basketMat);
@@ -1448,6 +1456,485 @@ class DioramaWorld {
     });
     this.exteriorColliders.push({ minX: gx - 2.1, maxX: gx - 1.6, minZ: gz - 0.5, maxZ: gz + 1.6 });
     this.exteriorColliders.push({ minX: gx + 1.6, maxX: gx + 2.1, minZ: gz - 0.5, maxZ: gz + 1.6 });
+  }
+
+  // --- 5.9. PENGISIAN TAMAN BARAT & TEPI SUNGAI (AREA LUAS, RAPI & TIDAK MENUMPUK) ---
+  buildWestRiverParkEnrichment() {
+    const tg = window.textureGen;
+    const parkGroup = new THREE.Group();
+    const woodMat = new THREE.MeshLambertMaterial({ color: "#543724" });
+    const darkWoodMat = new THREE.MeshLambertMaterial({ color: "#3d2211" });
+
+    // 1. Tikar Piknik Gingham Merah-Putih di Halaman Rumput Tepi Sungai Timur (X = -7.0, Z = 8.5)
+    // Diberi jarak lapang dari jalan setapak & bangku taman
+    const blanketMat = new THREE.MeshLambertMaterial({ map: tg.getPicnicBlanketTexture() });
+    blanketMat.map.repeat.set(2, 2);
+    const blanket = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.0), blanketMat);
+    blanket.rotation.x = -Math.PI / 2;
+    blanket.position.set(-7.0, 0.04, 8.5);
+    blanket.receiveShadow = true;
+    parkGroup.add(blanket);
+
+    // Dua bantal duduk empuk di atas tikar
+    const cushionMat1 = new THREE.MeshLambertMaterial({ color: "#f3c68f" });
+    const cushionMat2 = new THREE.MeshLambertMaterial({ color: "#a8dadc" });
+    const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.1, 0.44), cushionMat1);
+    c1.position.set(-7.6, 0.09, 8.8);
+    c1.castShadow = true;
+    parkGroup.add(c1);
+
+    const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.1, 0.44), cushionMat2);
+    c2.position.set(-7.6, 0.09, 8.2);
+    c2.castShadow = true;
+    parkGroup.add(c2);
+
+    // Nampan kayu kecil dengan dua cangkir teh manis
+    const tray = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.04, 0.32), darkWoodMat);
+    tray.position.set(-6.5, 0.06, 8.5);
+    tray.castShadow = true;
+    parkGroup.add(tray);
+
+    const cupMat = new THREE.MeshLambertMaterial({ color: "#ffffff" });
+    [-0.1, 0.1].forEach(cx => {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.09, 8), cupMat);
+      cup.position.set(-6.5 + cx, 0.12, 8.5);
+      parkGroup.add(cup);
+    });
+
+    // 2. Ayunan Taman Kayu Berbunga di Seberang Jembatan Kayu (West Bank: X = -17.5, Z = 6.5)
+    // Berada di atas padang rumput barat yang luas, kokoh dan menghadap ke arah jembatan/sungai
+    const swingGroup = new THREE.Group();
+    swingGroup.position.set(-17.5, 0, 6.5);
+    swingGroup.rotation.y = 0.35;
+
+    // Tiang samping berbentuk huruf A
+    [-0.95, 0.95].forEach(sx => {
+      const leg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 2.7, 6), woodMat);
+      leg1.position.set(sx, 1.3, -0.45);
+      leg1.rotation.x = 0.32;
+      leg1.castShadow = true;
+      swingGroup.add(leg1);
+
+      const leg2 = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 2.7, 6), woodMat);
+      leg2.position.set(sx, 1.3, 0.45);
+      leg2.rotation.x = -0.32;
+      leg2.castShadow = true;
+      swingGroup.add(leg2);
+
+      const cross = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.8), woodMat);
+      cross.position.set(sx, 0.8, 0);
+      swingGroup.add(cross);
+    });
+
+    // Balok gantung atas
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.12, 0.12), woodMat);
+    topBar.position.set(0, 2.5, 0);
+    topBar.castShadow = true;
+    swingGroup.add(topBar);
+
+    // Tali gantung ayunan
+    const ropeMat = new THREE.MeshLambertMaterial({ color: "#d4a373" });
+    [-0.6, 0.6].forEach(rx => {
+      const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.8), ropeMat);
+      rope.position.set(rx, 1.5, 0);
+      swingGroup.add(rope);
+    });
+
+    // Papan dudukan ayunan dengan sandaran
+    const swingSeat = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.06, 0.45), woodMat);
+    swingSeat.position.set(0, 0.58, 0);
+    swingSeat.castShadow = true;
+    swingGroup.add(swingSeat);
+
+    const swingBack = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.35, 0.05), woodMat);
+    swingBack.position.set(0, 0.78, -0.2);
+    swingGroup.add(swingBack);
+
+    // Tanaman rambat berbunga pink di tiang ayunan
+    const vineMat = new THREE.MeshLambertMaterial({ color: "#588157" });
+    const flowerMat = new THREE.MeshLambertMaterial({ color: "#ffb5a7" });
+    [-0.95, 0.95].forEach(sx => {
+      const vine = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.8), vineMat);
+      vine.position.set(sx + 0.02, 1.2, 0);
+      swingGroup.add(vine);
+
+      for (let fi = 0; fi < 3; fi++) {
+        const flower = new THREE.Mesh(new THREE.SphereGeometry(0.06, 4, 4), flowerMat);
+        flower.position.set(sx + 0.06, 0.7 + fi * 0.5, 0.04);
+        swingGroup.add(flower);
+      }
+    });
+
+    parkGroup.add(swingGroup);
+    this.exteriorColliders.push({ minX: -18.7, maxX: -16.3, minZ: 5.7, maxZ: 7.3 });
+
+    // 3. Sepeda Vintage Mint-Green dengan Keranjang Bunga (West Bank: X = -15.8, Z = 4.0)
+    // Diparkir rapi di seberang jembatan kayu menghadap ke jalan
+    const bikeGroup = new THREE.Group();
+    bikeGroup.position.set(-15.8, 0, 4.0);
+    bikeGroup.rotation.y = -0.5;
+
+    const bikeMat = new THREE.MeshLambertMaterial({ color: "#70c1b3" });
+    const wheelMat = new THREE.MeshLambertMaterial({ color: "#222222" });
+    const wickerMat = new THREE.MeshLambertMaterial({ color: "#d4a373" });
+
+    // Roda Depan & Belakang
+    [-0.55, 0.55].forEach(wx => {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 10), wheelMat);
+      wheel.rotation.x = Math.PI / 2;
+      wheel.position.set(wx, 0.3, 0);
+      wheel.castShadow = true;
+      bikeGroup.add(wheel);
+    });
+
+    // Rangka Sepeda
+    const frameBottom = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.1), bikeMat);
+    frameBottom.rotation.z = Math.PI / 2;
+    frameBottom.position.set(0, 0.3, 0);
+    bikeGroup.add(frameBottom);
+
+    const framePost = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.6), bikeMat);
+    framePost.position.set(-0.15, 0.55, 0);
+    bikeGroup.add(framePost);
+
+    // Stang & Keranjang Bunga Depan
+    const basket = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.34), wickerMat);
+    basket.position.set(0.55, 0.72, 0);
+    basket.castShadow = true;
+    bikeGroup.add(basket);
+
+    // Bunga-bunga warna-warni di dalam keranjang sepeda
+    const bColors = ["#ff595e", "#ffca3a", "#8ac926", "#ffffff"];
+    for (let bi = 0; bi < 4; bi++) {
+      const bFlower = new THREE.Mesh(
+        new THREE.SphereGeometry(0.06, 4, 4),
+        new THREE.MeshLambertMaterial({ color: bColors[bi] })
+      );
+      bFlower.position.set(0.5 + (bi % 2) * 0.1, 0.85, -0.06 + Math.floor(bi / 2) * 0.12);
+      bikeGroup.add(bFlower);
+    }
+
+    parkGroup.add(bikeGroup);
+    this.exteriorColliders.push({ minX: -16.5, maxX: -15.1, minZ: 3.5, maxZ: 4.5 });
+
+    // 4. Batu Pijakan Taman (Stepping Stones)
+    const stoneMat = new THREE.MeshLambertMaterial({ color: "#8d99ae" });
+    // Jalur di seberang jembatan menuju ayunan barat
+    const westStones = [
+      [-15.0, 2.5], [-15.8, 3.2], [-16.5, 4.2], [-17.0, 5.3]
+    ];
+    westStones.forEach(([sx, sz], i) => {
+      const stone = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.25, 0.28, 0.06, 6),
+        stoneMat
+      );
+      stone.position.set(sx, 0.03, sz);
+      stone.rotation.y = i * 0.7;
+      stone.receiveShadow = true;
+      parkGroup.add(stone);
+    });
+
+    // Jalur di sisi timur menuju tikar piknik selatan
+    const eastStones = [
+      [-7.5, 3.2], [-7.2, 4.6], [-7.0, 6.0], [-7.0, 7.2]
+    ];
+    eastStones.forEach(([sx, sz], i) => {
+      const stone = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.28, 0.06, 6),
+        stoneMat
+      );
+      stone.position.set(sx, 0.03, sz);
+      stone.rotation.y = i * 0.5;
+      stone.receiveShadow = true;
+      parkGroup.add(stone);
+    });
+
+    // 5. Hamparan Bunga Liar & Semak Kecil Cantik Tersebar Rapi
+    const flowerColors = ["#f72585", "#7209b7", "#4cc9f0", "#ffffff", "#ffd166"];
+    const flowerSpots = [
+      [-18.5, 8.0], [-16.2, 7.5], [-18.0, 5.0], [-8.5, 7.0], [-6.2, 6.5], [-8.0, 10.0]
+    ];
+    flowerSpots.forEach(([fx, fz], idx) => {
+      const fGroup = new THREE.Group();
+      fGroup.position.set(fx, 0, fz);
+      // Semak daun
+      const shrub = new THREE.Mesh(
+        new THREE.SphereGeometry(0.22, 5, 5),
+        new THREE.MeshLambertMaterial({ color: "#40916c" })
+      );
+      shrub.scale.set(1.2, 0.6, 1.2);
+      shrub.position.set(0, 0.12, 0);
+      fGroup.add(shrub);
+      // 3 Bunga kecil mekar
+      for (let k = 0; k < 3; k++) {
+        const fl = new THREE.Mesh(
+          new THREE.SphereGeometry(0.05, 4, 4),
+          new THREE.MeshLambertMaterial({ color: flowerColors[(idx + k) % flowerColors.length] })
+        );
+        fl.position.set(
+          Math.cos(k * 2) * 0.14,
+          0.22 + (k % 2) * 0.04,
+          Math.sin(k * 2) * 0.14
+        );
+        fGroup.add(fl);
+      }
+      parkGroup.add(fGroup);
+    });
+
+    this.exteriorGroup.add(parkGroup);
+  }
+
+  // --- 5.10. PENGISIAN HALAMAN DEPAN ARCADE & PHOTOBOOTH (SCREENSHOT 3: BUNTING, BUNGA, JALUR BATU) ---
+  buildArcadeLawnEnrichment() {
+    const tg = window.textureGen;
+    const lawnGroup = new THREE.Group();
+    const woodMat = new THREE.MeshLambertMaterial({ color: "#543724" });
+    const whiteMat = new THREE.MeshLambertMaterial({ color: "#f8f9fa" });
+    const potMat = new THREE.MeshLambertMaterial({ color: "#b07d62" });
+
+    // 1. Tali Bendera Segitiga Pesta (Festive Pennant Bunting di X = 7.5 s/d 14.5, Z = 4.8)
+    const postMat = new THREE.MeshLambertMaterial({ color: "#4a2e1b" });
+    const postX = [7.6, 11.2, 14.8];
+    postX.forEach(px => {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 2.4, 6), postMat);
+      p.position.set(px, 1.2, 4.8);
+      p.castShadow = true;
+      lawnGroup.add(p);
+
+      // Ujung tiang berbentuk bola kayu
+      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 6), woodMat);
+      finial.position.set(px, 2.42, 4.8);
+      lawnGroup.add(finial);
+    });
+
+    // 2 Rentang Tali Bendera Kain Warna-warni
+    const buntingTex = tg.getPennantBuntingTexture();
+    const buntingMat = new THREE.MeshLambertMaterial({
+      map: buntingTex,
+      transparent: true,
+      side: THREE.DoubleSide
+    });
+
+    const bSpan1 = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.9), buntingMat);
+    bSpan1.position.set(9.4, 1.95, 4.8);
+    lawnGroup.add(bSpan1);
+
+    const bSpan2 = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.9), buntingMat);
+    bSpan2.position.set(13.0, 1.95, 4.8);
+    lawnGroup.add(bSpan2);
+
+    // 2. Jalur Batu Pijakan Indah ke Pintu Masuk Pelataran Arcade
+    const stoneMat = new THREE.MeshLambertMaterial({ color: "#8d99ae" });
+    const arcadePath = [
+      [6.8, 2.2], [7.6, 2.6], [8.5, 3.0], [9.5, 3.5], [10.5, 3.8], [11.8, 3.8]
+    ];
+    arcadePath.forEach(([sx, sz], i) => {
+      const st = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.26, 0.3, 0.05, 6),
+        stoneMat
+      );
+      st.position.set(sx, 0.03, sz);
+      st.rotation.y = i * 0.5;
+      st.receiveShadow = true;
+      lawnGroup.add(st);
+    });
+
+    // 3. Pot Bunga & Kotak Tanaman Estetik Mengapit Tangga/Deck
+    const createPlanter = (x, z) => {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.35, 0.35), woodMat);
+      box.position.set(x, 0.18, z);
+      box.castShadow = true;
+      lawnGroup.add(box);
+
+      // Bunga mekar di atas pot
+      const pColors = ["#e63946", "#ffb703", "#ffffff", "#f72585"];
+      for (let fi = 0; fi < 3; fi++) {
+        const fl = new THREE.Mesh(
+          new THREE.SphereGeometry(0.08, 5, 5),
+          new THREE.MeshLambertMaterial({ color: pColors[fi % pColors.length] })
+        );
+        fl.position.set(x - 0.25 + fi * 0.25, 0.42, z);
+        lawnGroup.add(fl);
+      }
+    };
+    createPlanter(7.8, 4.3);
+    createPlanter(11.5, 4.3);
+
+    // Pot Bunga Matahari di Sisi Kanan Dekat Photobooth
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.15, 0.38, 8), potMat);
+    pot.position.set(14.6, 0.19, 4.3);
+    pot.castShadow = true;
+    lawnGroup.add(pot);
+
+    const sfStem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.5), new THREE.MeshLambertMaterial({ color: "#2d6a4f" }));
+    sfStem.position.set(14.6, 0.55, 4.3);
+    lawnGroup.add(sfStem);
+
+    const sfFlower = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.04, 10), new THREE.MeshLambertMaterial({ color: "#ffb703" }));
+    sfFlower.rotation.x = Math.PI / 4;
+    sfFlower.position.set(14.6, 0.82, 4.3);
+    lawnGroup.add(sfFlower);
+
+    // 4. Rangkaian Balon Warna-warni Pesta (Pastel Balloon Bundle di X = 13.8, Z = 4.5)
+    const balloonGroup = new THREE.Group();
+    balloonGroup.position.set(13.8, 0, 4.5);
+
+    const bPost = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.4), postMat);
+    bPost.position.set(0, 0.7, 0);
+    balloonGroup.add(bPost);
+
+    const bColors = ["#ff99c8", "#fcf6bd", "#d0f4de", "#a9def9", "#e4c1f9"];
+    const bPos = [
+      [0, 1.9, 0], [-0.14, 1.75, 0.1], [0.14, 1.75, -0.1],
+      [-0.1, 1.6, -0.12], [0.12, 1.6, 0.1]
+    ];
+    bPos.forEach(([bx, by, bz], i) => {
+      const bMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.16, 8, 8),
+        new THREE.MeshLambertMaterial({ color: bColors[i] })
+      );
+      bMesh.scale.set(1.0, 1.25, 1.0);
+      bMesh.position.set(bx, by, bz);
+      balloonGroup.add(bMesh);
+
+      const bString = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.005, 0.005, by - 1.4),
+        whiteMat
+      );
+      bString.position.set(bx / 2, 1.4 + (by - 1.4) / 2, bz / 2);
+      balloonGroup.add(bString);
+    });
+    lawnGroup.add(balloonGroup);
+
+    // 5. Bangku Santai Putih Taman di Halaman Depan Timur (X = 9.5, Z = 6.2)
+    const benchGroup = new THREE.Group();
+    benchGroup.position.set(9.5, 0, 6.2);
+    const darkWoodMat = new THREE.MeshLambertMaterial({ color: "#3a2312" });
+
+    const bSeat = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.08, 0.44), whiteMat);
+    bSeat.position.set(0, 0.42, 0);
+    bSeat.castShadow = true;
+    benchGroup.add(bSeat);
+
+    const bBack = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.45, 0.06), whiteMat);
+    bBack.position.set(0, 0.7, -0.19);
+    bBack.castShadow = true;
+    benchGroup.add(bBack);
+
+    [-0.65, 0.65].forEach(bx => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.42, 0.4), darkWoodMat);
+      leg.position.set(bx, 0.21, 0);
+      benchGroup.add(leg);
+    });
+
+    lawnGroup.add(benchGroup);
+    this.exteriorColliders.push({ minX: 8.6, maxX: 10.4, minZ: 5.8, maxZ: 6.6 });
+
+    this.exteriorGroup.add(lawnGroup);
+  }
+
+  // --- 5.11. PENGISIAN PELATARAN DEPAN & SEKITAR SUNGAI (SCREENSHOT 4: BIRDBATH, JALUR KERIKIL) ---
+  buildCourtyardEnrichment() {
+    const courtEnrich = new THREE.Group();
+    const stoneMat = new THREE.MeshLambertMaterial({ color: "#8d99ae" });
+    const waterMat = new THREE.MeshLambertMaterial({ color: "#68d8d6" });
+
+    // 1. Tempat Minum Burung Batu Alami (Stone Birdbath di Sudut Selatan Tepi Sungai: X = -8.5, Z = 11.5)
+    const birdbathGroup = new THREE.Group();
+    birdbathGroup.position.set(-8.5, 0, 11.5);
+
+    const bbBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.12, 8), stoneMat);
+    bbBase.position.set(0, 0.06, 0);
+    birdbathGroup.add(bbBase);
+
+    const bbPost = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.65, 8), stoneMat);
+    bbPost.position.set(0, 0.44, 0);
+    birdbathGroup.add(bbPost);
+
+    const bbBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.32, 0.14, 12), stoneMat);
+    bbBowl.position.set(0, 0.82, 0);
+    bbBowl.castShadow = true;
+    birdbathGroup.add(bbBowl);
+
+    const bbWater = new THREE.Mesh(new THREE.CircleGeometry(0.38, 12), waterMat);
+    bbWater.rotation.x = -Math.PI / 2;
+    bbWater.position.set(0, 0.88, 0);
+    birdbathGroup.add(bbWater);
+
+    courtEnrich.add(birdbathGroup);
+    this.exteriorColliders.push({ minX: -9.0, maxX: -8.0, minZ: 11.0, maxZ: 12.0 });
+
+    // 2. Jalur Batu Pijakan Lengkung dari Paving Depan ke Jembatan Sungai
+    const bridgePath = [
+      [-1.8, 3.8], [-2.8, 3.2], [-3.8, 2.5], [-4.8, 2.0], [-5.8, 1.6], [-6.8, 1.5]
+    ];
+    bridgePath.forEach(([bx, bz], i) => {
+      const st = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.25, 0.28, 0.05, 6),
+        stoneMat
+      );
+      st.position.set(bx, 0.03, bz);
+      st.rotation.y = i * 0.4;
+      st.receiveShadow = true;
+      courtEnrich.add(st);
+    });
+
+    this.exteriorGroup.add(courtEnrich);
+  }
+
+  // --- 5.12. ITEM KOLEKSI FOTO KENANGAN TERSEBAR DI BAB 1 (4 FOTO SPESIAL 3D) ---
+  buildCollectiblePhotoMeshes() {
+    const cfg = window.GAME_CONFIG;
+    if (!cfg || !cfg.collectiblePhotos) return;
+
+    const bab1Photos = cfg.collectiblePhotos.filter(p => p.chapter === 1);
+    const texLoader = new THREE.TextureLoader();
+
+    bab1Photos.forEach((photoData, idx) => {
+      const pGroup = new THREE.Group();
+      pGroup.position.set(photoData.x, photoData.y, photoData.z);
+
+      // 1. Kertas Kartu Polaroid Putih Tebal (0.42 x 0.52)
+      const cardMat = new THREE.MeshLambertMaterial({ color: "#ffffff" });
+      const card = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.52, 0.02), cardMat);
+      card.castShadow = true;
+      pGroup.add(card);
+
+      // 2. Kanvas Miniatur Foto
+      const photoTex = texLoader.load(photoData.image);
+      const photoMat = new THREE.MeshBasicMaterial({ map: photoTex });
+      const photoFace = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), photoMat);
+      photoFace.position.set(0, 0.04, 0.012);
+      pGroup.add(photoFace);
+
+      // 3. Ornamen Pita Emas / Bintang Berkilau di Atas
+      const starMat = new THREE.MeshBasicMaterial({ color: "#ffd166" });
+      const star = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.025), starMat);
+      star.position.set(0, 0.22, 0.015);
+      pGroup.add(star);
+
+      // 4. Cahaya Berpendar Emas Lembut Mengitari Foto
+      const light = new THREE.PointLight("#ffea80", 1.2, 2.8, 2);
+      light.position.set(0, 0.15, 0.2);
+      pGroup.add(light);
+
+      this.exteriorGroup.add(pGroup);
+
+      // Simpan untuk animasi melayang & status sembunyi jika sudah diambil
+      const isCollected = window.gameApp && window.gameApp.isPhotoCollected && window.gameApp.isPhotoCollected(photoData.id);
+      if (isCollected) {
+        pGroup.visible = false;
+        light.visible = false;
+      }
+
+      this.collectiblePhotoMeshes.push({
+        id: photoData.id,
+        mesh: pGroup,
+        light: light,
+        baseY: photoData.y,
+        offset: idx * 1.5
+      });
+    });
   }
 
   // Tiang Lampu Taman Klasik (Optimasi High Performance & Bebas Lag)
@@ -1875,14 +2362,15 @@ class DioramaWorld {
 
     const texLoader = new THREE.TextureLoader();
     const room = this.interiorGroup;
+    this.galleryPhotoMeshes = {};
 
     photos.forEach(p => {
       const frameGroup = new THREE.Group();
       frameGroup.position.set(p.x, p.y, p.z);
       frameGroup.rotation.y = p.rotY;
 
-      const w = p.width || 2.2;
-      const h = p.height || 1.47;
+      const w = p.width || 2.0;
+      const h = p.height || 1.35;
       const frameMargin = 0.12;
       const frameDepth = 0.08;
 
@@ -1913,15 +2401,21 @@ class DioramaWorld {
       mattingMesh.position.set(0, 0, 0.012);
       frameGroup.add(mattingMesh);
 
-      // 4. Kanvas Foto Asli Beresolusi Tinggi
-      const photoTex = texLoader.load(p.image);
-      if (THREE.sRGBEncoding) photoTex.encoding = THREE.sRGBEncoding;
-      else if (THREE.SRGBColorSpace) photoTex.colorSpace = THREE.SRGBColorSpace;
+      // 4. Kanvas Foto (Cek apakah sudah dikumpulkan)
+      const isCollected = window.gameApp && window.gameApp.isPhotoCollected ? window.gameApp.isPhotoCollected(p.id) : false;
+      let photoTex;
+      if (isCollected) {
+        photoTex = texLoader.load(p.image);
+        if (THREE.sRGBEncoding) photoTex.encoding = THREE.sRGBEncoding;
+        else if (THREE.SRGBColorSpace) photoTex.colorSpace = THREE.SRGBColorSpace;
+      } else {
+        photoTex = window.textureGen.getPhotoPlaceholderTexture(p.number, p.chapter, p.locked);
+      }
 
       const photoMat = new THREE.MeshLambertMaterial({
         map: photoTex,
-        emissive: new THREE.Color("#444444"),
-        emissiveIntensity: 0.35
+        emissive: new THREE.Color(isCollected ? "#444444" : "#222222"),
+        emissiveIntensity: isCollected ? 0.35 : 0.15
       });
       const photoMesh = new THREE.Mesh(
         new THREE.PlaneGeometry(w, h),
@@ -1930,13 +2424,45 @@ class DioramaWorld {
       photoMesh.position.set(0, 0, 0.018);
       frameGroup.add(photoMesh);
 
-      // 5. Lampu Sorot Aksen Lembut di Atas Bingkai (Spotlight Effect)
-      const accentLight = new THREE.PointLight("#fff0d4", 0.7, 3.2, 2);
-      accentLight.position.set(0, h / 2 + 0.28, 0.35);
-      frameGroup.add(accentLight);
+      this.galleryPhotoMeshes[p.id] = {
+        mesh: photoMesh,
+        data: p,
+        frameGroup: frameGroup,
+        w: w,
+        h: h
+      };
+
+      // 5. Lampu Sorot Aksen Lembut di Atas Bingkai
+      if (isCollected) {
+        const accentLight = new THREE.PointLight("#fff0d4", 0.7, 3.2, 2);
+        accentLight.position.set(0, h / 2 + 0.28, 0.35);
+        frameGroup.add(accentLight);
+        this.galleryPhotoMeshes[p.id].accentLight = accentLight;
+      }
 
       room.add(frameGroup);
     });
+  }
+
+  updateGalleryPhoto(photoId) {
+    if (!this.galleryPhotoMeshes || !this.galleryPhotoMeshes[photoId]) return;
+    const item = this.galleryPhotoMeshes[photoId];
+    const texLoader = new THREE.TextureLoader();
+    const photoTex = texLoader.load(item.data.image);
+    if (THREE.sRGBEncoding) photoTex.encoding = THREE.sRGBEncoding;
+    else if (THREE.SRGBColorSpace) photoTex.colorSpace = THREE.SRGBColorSpace;
+
+    item.mesh.material.map = photoTex;
+    item.mesh.material.emissive = new THREE.Color("#444444");
+    item.mesh.material.emissiveIntensity = 0.35;
+    item.mesh.material.needsUpdate = true;
+
+    if (!item.accentLight) {
+      const accentLight = new THREE.PointLight("#fff0d4", 0.7, 3.2, 2);
+      accentLight.position.set(0, item.h / 2 + 0.28, 0.35);
+      item.frameGroup.add(accentLight);
+      item.accentLight = accentLight;
+    }
   }
 
   // --- TRANSISI MASUK & KELUAR RUMAH ---
@@ -2011,6 +2537,18 @@ class DioramaWorld {
       const flScale = 1.0 + Math.sin(time * 10) * 0.08;
       this.campfireFlames.outer.scale.set(flScale, flScale * 1.05, flScale);
       this.campfireFlames.inner.scale.set(1.0 + Math.sin(time * 12) * 0.06, 1.0 + Math.cos(time * 12) * 0.08, 1.0);
+    }
+
+    // 5. Animasi Melayang & Rotasi Halus Foto Koleksi di Bab 1
+    if (this.collectiblePhotoMeshes && this.collectiblePhotoMeshes.length > 0 && this.currentZone === "exterior") {
+      this.collectiblePhotoMeshes.forEach(item => {
+        if (!item.mesh || !item.mesh.visible) return;
+        item.mesh.position.y = item.baseY + Math.sin(time * 2.8 + item.offset) * 0.1;
+        item.mesh.rotation.y = time * 1.2;
+        if (item.light) {
+          item.light.position.y = item.mesh.position.y + 0.25;
+        }
+      });
     }
   }
 

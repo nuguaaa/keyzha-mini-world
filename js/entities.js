@@ -21,50 +21,85 @@ class Player {
     this.direction = "down"; // "down", "up", "left", "right"
     this.isMoving = false;
     this.animTimer = 0;
+    this.idleTimer = 0;
     this.animFrame = 0;
     this.stepTimer = 0;
+
+    this.spriteConfig = window.PLAYER_SPRITE_CONFIG || {
+      src: "assets/player/character.png",
+      cols: 4,
+      rows: 5,
+      darkThreshold: 20,
+      rowsMap: { idle: 0, walkDown: 1, walkUp: 2, walkRight: 3, walkLeft: 4 },
+      idleFps: 4.0,
+      walkFps: 8.5
+    };
 
     this.initMesh();
   }
 
   initMesh() {
     const tg = window.textureGen;
-    const cfg = window.ASSET_CONFIG ? window.ASSET_CONFIG.player : null;
+    const cfg = this.spriteConfig;
 
-    // Default sprite sheet bergaya video referensi (hijab sage green & gaun krem)
-    const defaultTex = tg.getPlayerSpriteSheet();
+    // Default procedural sprite sheet (4 kolom x 5 baris)
+    const defaultTex = tg.getPlayerSpriteSheet(cfg.cols, cfg.rows);
 
     this.spriteMat = new THREE.MeshLambertMaterial({
       map: defaultTex.clone(),
       transparent: true,
-      alphaTest: 0.1
+      alphaTest: 0.15,
+      side: THREE.DoubleSide,
+      depthWrite: true
     });
-    this.spriteMat.map.repeat.set(1 / 3, 1 / 4);
-    this.updateSpriteFrame(0, "down");
+    this.spriteMat.map.repeat.set(1 / cfg.cols, 1 / cfg.rows);
+    this.setFrame(0, cfg.rowsMap.idle);
 
-    if (cfg && cfg.useCustom && cfg.spritesheet) {
-      tg.loadCustomSprite(cfg.spritesheet, () => defaultTex, (loadedTex) => {
-        if (loadedTex && loadedTex !== defaultTex) {
-          this.spriteMat.map = loadedTex;
-          this.spriteMat.map.repeat.set(1 / (cfg.cols || 3), 1 / (cfg.rows || 4));
-          this.spriteMat.needsUpdate = true;
-          this.updateSpriteFrame(0, this.direction);
+    // Loader offscreen canvas dengan auto-chroma key hitam pekat (alpha = 0)
+    if (tg.loadPlayerSpriteSheetWithChromaKey) {
+      tg.loadPlayerSpriteSheetWithChromaKey(
+        cfg.src,
+        cfg.darkThreshold,
+        () => defaultTex,
+        (loadedTex) => {
+          if (loadedTex) {
+            this.spriteMat.map = loadedTex;
+            this.spriteMat.map.repeat.set(1 / cfg.cols, 1 / cfg.rows);
+            this.spriteMat.alphaTest = 0.15;
+            this.spriteMat.transparent = true;
+            this.spriteMat.needsUpdate = true;
+            const currentRow = this.isMoving ? this.getDirectionRow() : cfg.rowsMap.idle;
+            this.setFrame(this.animFrame, currentRow);
+          }
         }
-      });
+      );
     }
 
     // Mesh Karakter 3D HD-2D (Ukuran seimbang proporsional)
+    // castShadow = false & receiveShadow = false agar tidak melempar bayangan kotak persegi ke tanah
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 2.3), this.spriteMat);
     this.mesh.position.set(this.x, 1.15, this.z);
-    this.mesh.castShadow = true;
+    this.mesh.castShadow = false;
+    this.mesh.receiveShadow = false;
 
-    // Bayangan Oval di Bawah Kaki
-    const shadowMat = new THREE.MeshBasicMaterial({
-      color: 0x000000,
-      transparent: true,
-      opacity: 0.28
-    });
-    this.shadowMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.75), shadowMat);
+    // Bayangan Elips Lembut di Bawah Kaki (Radial Gradient Halus Tanpa Sudut Persegi)
+    const shadowTex = tg.getSoftShadowTexture ? tg.getSoftShadowTexture() : null;
+    const shadowMat = shadowTex
+      ? new THREE.MeshBasicMaterial({
+          map: shadowTex,
+          transparent: true,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1
+        })
+      : new THREE.MeshBasicMaterial({
+          color: 0x000000,
+          transparent: true,
+          opacity: 0.28,
+          depthWrite: false
+        });
+    this.shadowMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 0.65), shadowMat);
     this.shadowMesh.rotation.x = -Math.PI / 2;
     this.shadowMesh.position.set(this.x, 0.03, this.z);
 
@@ -72,23 +107,34 @@ class Player {
     this.world.scene.add(this.shadowMesh);
   }
 
-  updateSpriteFrame(frame, dir) {
+  /**
+   * Helper UV mapping frame sprite sheet (4 kolom x 5 baris)
+   * rowTop dihitung dari baris teratas (0 s/d 4)
+   * col dihitung dari kiri (0 s/d 3)
+   */
+  setFrame(col, rowTop) {
     if (!this.spriteMat || !this.spriteMat.map) return;
+    const cols = (this.spriteConfig && this.spriteConfig.cols) || 4;
+    const rows = (this.spriteConfig && this.spriteConfig.rows) || 5;
 
-    // Spritesheet 3x4:
-    // Baris 3: Down  (offset.y = 0.75)
-    // Baris 2: Up    (offset.y = 0.50)
-    // Baris 1: Left  (offset.y = 0.25)
-    // Baris 0: Right (offset.y = 0.00)
-    let row = 3;
-    if (dir === "down") row = 3;
-    else if (dir === "up") row = 2;
-    else if (dir === "left") row = 1;
-    else if (dir === "right") row = 0;
+    const safeCol = Math.max(0, Math.min(cols - 1, col % cols));
+    const safeRow = Math.max(0, Math.min(rows - 1, rowTop));
 
-    const offsetX = frame * (1 / 3);
-    const offsetY = row * (1 / 4);
+    // Rumus tepat sesuai instruksi user:
+    // offset.x = col / 4
+    // offset.y = 1 - (rowTop + 1) / 5
+    const offsetX = safeCol / cols;
+    const offsetY = 1 - (safeRow + 1) / rows;
+
     this.spriteMat.map.offset.set(offsetX, offsetY);
+  }
+
+  getDirectionRow() {
+    const map = this.spriteConfig.rowsMap;
+    if (this.direction === "up") return map.walkUp;
+    if (this.direction === "right") return map.walkRight;
+    if (this.direction === "left") return map.walkLeft;
+    return map.walkDown;
   }
 
   update(delta, input, isInputLocked = false) {
@@ -167,11 +213,14 @@ class Player {
     const yT = 1 - Math.exp(-14 * delta);
     this.y += (targetY - this.y) * yT;
 
-    // Update Animasi Sprite
+    // Update Animasi Sprite (Grid 4 Kolom x 5 Baris)
+    const cols = (this.spriteConfig && this.spriteConfig.cols) || 4;
     if (this.isMoving) {
-      this.animTimer += delta * 9.0;
-      this.animFrame = Math.floor(this.animTimer) % 3;
-      this.updateSpriteFrame(this.animFrame, this.direction);
+      const walkFps = (this.spriteConfig && this.spriteConfig.walkFps) || 8.5;
+      this.animTimer += delta * walkFps;
+      this.animFrame = Math.floor(this.animTimer) % cols;
+      const row = this.getDirectionRow();
+      this.setFrame(this.animFrame, row);
 
       // Suara Langkah Kaki
       this.stepTimer += delta;
@@ -186,8 +235,14 @@ class Player {
         }
       }
     } else {
-      this.animFrame = 0;
-      this.updateSpriteFrame(0, this.direction);
+      // Idle loop pelan menghadap depan (rowTop = 0)
+      const idleFps = (this.spriteConfig && this.spriteConfig.idleFps) || 4.0;
+      this.idleTimer += delta * idleFps;
+      this.animFrame = Math.floor(this.idleTimer) % cols;
+      const idleRow = (this.spriteConfig && this.spriteConfig.rowsMap && this.spriteConfig.rowsMap.idle !== undefined)
+        ? this.spriteConfig.rowsMap.idle
+        : 0;
+      this.setFrame(this.animFrame, idleRow);
       this.stepTimer = 0.25;
     }
 
@@ -266,12 +321,23 @@ class NPC {
 
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 2.3), mat);
     this.mesh.position.set(this.x, 1.15 + this.y, this.z);
-    this.mesh.castShadow = true;
+    this.mesh.castShadow = false;
+    this.mesh.receiveShadow = false;
     this.world.exteriorGroup.add(this.mesh);
 
-    // Bayangan Kaki
-    const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25 });
-    this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.7), shadowMat);
+    // Bayangan Elips Lembut Kaki NPC
+    const shadowTex = tg.getSoftShadowTexture ? tg.getSoftShadowTexture() : null;
+    const shadowMat = shadowTex
+      ? new THREE.MeshBasicMaterial({
+          map: shadowTex,
+          transparent: true,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1
+        })
+      : new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false });
+    this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 0.65), shadowMat);
     this.shadow.rotation.x = -Math.PI / 2;
     this.shadow.position.set(this.x, 0.03 + this.y, this.z);
     this.world.exteriorGroup.add(this.shadow);
@@ -343,11 +409,22 @@ class RoamingAnimal {
 
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), mat);
     this.mesh.position.set(this.x, 0.65, this.z);
-    this.mesh.castShadow = true;
+    this.mesh.castShadow = false;
+    this.mesh.receiveShadow = false;
     this.world.exteriorGroup.add(this.mesh);
 
-    const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22 });
-    this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.5), shadowMat);
+    const shadowTex = tg.getSoftShadowTexture ? tg.getSoftShadowTexture() : null;
+    const shadowMat = shadowTex
+      ? new THREE.MeshBasicMaterial({
+          map: shadowTex,
+          transparent: true,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1
+        })
+      : new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false });
+    this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.45), shadowMat);
     this.shadow.rotation.x = -Math.PI / 2;
     this.shadow.position.set(this.x, 0.03, this.z);
     this.world.exteriorGroup.add(this.shadow);

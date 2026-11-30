@@ -28,8 +28,10 @@ class GameApp {
 
     // State Progres Misi
     this.currentQuestIndex = 1;
-    this.inventorySlots = [null, null, null, null]; // Maksimal 4 Slot Inventori
+    this.inventoryCapacity = 12; // 12 Slot Tas (4 slot pertama tampil di HUD layar utama)
+    this.inventorySlots = new Array(this.inventoryCapacity).fill(null);
     this.collectedItems = [];
+    this.collectedPhotos = []; // Koleksi Foto Kenangan (Side Job 8 Foto)
     this.arcadeCompleted = false;
     this.photoTaken = false;
     this.closingLetterOpened = false;
@@ -88,6 +90,13 @@ class GameApp {
 
     // 7. Muat Progres Tersimpan dari localStorage
     this.loadProgress();
+
+    // Update tampilan inventori & tracker foto seketika agar HUD bersih di awal
+    if (this.ui) {
+      this.ui.updateInventoryHUD(this.inventorySlots);
+      this.ui.updateInventoryBadge(this.collectedItems.length);
+    }
+    this.updatePhotoProgressUI();
 
     // 8. Daftarkan Event Listener Keyboard & Tap
     this.setupDesktopControls();
@@ -249,9 +258,9 @@ class GameApp {
     this.interactionManager.register(cat);
 
     // C. Objek Interaktif Khusus
-    // 1. Peti Kayu Pelataran dengan Surat Sambutan (Box Sambutan di Taman Depan Bawah: X = 0.5, Z = 5.2)
+    // 1. Peti Kayu Pelataran dengan Surat Sambutan (Box Sambutan di Taman Depan: X = -0.2, Z = 5.2)
     const crateWithLetter = {
-      x: 0.5,
+      x: -0.2,
       z: 5.2,
       y: 0.45,
       zone: "exterior",
@@ -318,10 +327,10 @@ class GameApp {
     };
     this.interactionManager.register(campfire);
 
-    // 3.6. Kotak Surat Kayu (Letterbox di Sisi Barat Jalan Depan: X = -3.5, Z = 5.0)
+    // 3.6. Kotak Surat Kayu (Letterbox di Tepi Jalan Depan: X = -2.6, Z = 6.5, Bebas Halangan)
     const letterbox = {
-      x: -3.5,
-      z: 5.0,
+      x: -2.6,
+      z: 6.5,
       y: 0.04,
       zone: "exterior",
       badgeHeight: 1.5,
@@ -387,21 +396,21 @@ class GameApp {
     };
     this.interactionManager.register(villageWell);
 
-    // 3.9. Keranjang Piknik Buah di Bangku Taman Depan (X = -4.8, Z = 4.5)
+    // 3.9. Keranjang Piknik Buah di Tikar Piknik Tepi Sungai (X = -7.0, Z = 8.5)
     const picnicBasket = {
-      x: -4.8,
-      z: 4.5,
-      y: 0.5,
+      x: -7.0,
+      z: 8.5,
+      y: 0.1,
       zone: "exterior",
       badgeHeight: 1.4,
-      promptText: "[A] Cicipi Apel Segar dari Keranjang",
+      promptText: "[A] Cicipi Apel di Tikar Piknik",
       onInteract: () => {
         window.soundSystem.playCrunch();
         this.ui.openDialog(
-          "Keranjang Piknik Buah",
-          "Camilan Segar di Taman",
+          "Tikar Piknik Tepi Sungai",
+          "Camilan Segar di Tepi Aliran Air",
           "🍎",
-          "Kamu membuka keranjang piknik dan mengambil sepotong apel merah segar.\n\nKriuk! Rasanya manis, renyah, dan berair. Apel ini tampak sengaja disiapkan dengan penuh perhatian untuk menemani jalan-jalanmu."
+          "Kamu membuka keranjang piknik di atas tikar merah-putih dan mengambil sepotong apel manis.\n\nKriuk! Rasanya segar dan manis. Suasana piknik santai di tepi gemericik air sungai ini terasa begitu menenangkan."
         );
       }
     };
@@ -447,10 +456,10 @@ class GameApp {
     };
     this.interactionManager.register(riverOverlook);
 
-    // 3.12. Bangku Kayu Santai Taman Depan (X = -4.8, Z = 3.8, Y = 0.1)
+    // 3.12. Bangku Kayu Santai Taman Depan (X = -5.2, Z = 4.0, Y = 0.1 - Lapang & Nyaman)
     const parkBench = {
-      x: -4.8,
-      z: 3.8,
+      x: -5.2,
+      z: 4.0,
       y: 0.1,
       zone: "exterior",
       badgeHeight: 1.4,
@@ -466,6 +475,26 @@ class GameApp {
       }
     };
     this.interactionManager.register(parkBench);
+
+    // 3.13. Ayunan Kayu Berbunga di Seberang Jembatan Barat (X = -17.5, Z = 6.5)
+    const gardenSwing = {
+      x: -17.5,
+      z: 6.5,
+      y: 0.2,
+      zone: "exterior",
+      badgeHeight: 1.6,
+      promptText: "[A] Naik Ayunan Kayu Berbunga",
+      onInteract: () => {
+        window.soundSystem.playRustle();
+        this.ui.openDialog(
+          "Ayunan Kayu Berbunga",
+          "Sudut Romantis Seberang Jembatan Barat",
+          "🌸",
+          "Kamu duduk berayun perlahan di atas ayunan kayu berhias sulur bunga manis.\n\nAngin sore berhembus lembut menyapu rambutmu. Di bawah bayang-bayang pohon pinus yang teduh di seberang jembatan, rasanya segala penat dan lelah seketika sirna."
+        );
+      }
+    };
+    this.interactionManager.register(gardenSwing);
 
     // 4. Pintu Depan Rumah Kayu di Atas Teras (Z = -10.4, Y = 1.2)
     const frontDoor = {
@@ -525,7 +554,7 @@ class GameApp {
 
     // 8. Benda Kenangan Tambahan di Sekitar Taman
     const itemPositions = [
-      { id: "item_ticket", x: -4.8, z: 4.5, y: 0.5 },
+      { id: "item_ticket", x: -15.8, z: 4.0, y: 0.55 },
       { id: "item_polaroid", x: 15.5, z: 2.2, y: 0.5 },
       { id: "item_flower", x: 3.5, z: -4.5, y: 0.5 }
     ];
@@ -545,7 +574,33 @@ class GameApp {
       }
     });
 
-    // 9. Foto Galeri Kenangan di Dinding Rumah Dalam (Nugua & Keyzha)
+    // 8.5. Foto Kenangan Tersebar di Bab 1 (4 Foto Koleksi Side Job)
+    if (cfg.collectiblePhotos && Array.isArray(cfg.collectiblePhotos)) {
+      const bab1Photos = cfg.collectiblePhotos.filter(p => p.chapter === 1);
+      bab1Photos.forEach(p => {
+        const photoInteract = {
+          id: `interact_${p.id}`,
+          photoId: p.id,
+          x: p.x,
+          z: p.z,
+          y: p.y,
+          zone: "exterior",
+          badgeHeight: 1.5,
+          get promptText() {
+            return `[A] Ambil ${p.name}`;
+          },
+          get isActive() {
+            return !window.gameApp || !window.gameApp.isPhotoCollected(p.id);
+          },
+          onInteract: () => {
+            this.collectPhoto(p);
+          }
+        };
+        this.interactionManager.register(photoInteract);
+      });
+    }
+
+    // 9. Foto Galeri Kenangan di Dinding Rumah Dalam (Nugua & Keyzha - 8 Foto Total)
     if (cfg.wallPhotos && Array.isArray(cfg.wallPhotos)) {
       cfg.wallPhotos.forEach(p => {
         const photoItem = {
@@ -555,10 +610,36 @@ class GameApp {
           y: 0.8,
           zone: "interior",
           badgeHeight: 1.8,
-          promptText: `[A] Lihat ${p.title}`,
+          get promptText() {
+            const isCol = window.gameApp && window.gameApp.isPhotoCollected(p.id);
+            if (isCol) {
+              return `[A] Lihat ${p.title}`;
+            } else if (p.locked) {
+              return `[A] Bingkai Foto #${p.number} (Bab 2)`;
+            } else {
+              return `[A] Bingkai Foto #${p.number} (Belum Ditemukan)`;
+            }
+          },
           onInteract: () => {
             window.soundSystem.playClick();
-            this.ui.openPhotoViewer(p);
+            const isCol = window.gameApp && window.gameApp.isPhotoCollected(p.id);
+            if (isCol) {
+              this.ui.openPhotoViewer(p);
+            } else if (p.locked) {
+              this.ui.openDialog(
+                `Bingkai Foto #${p.number} · Bab 2`,
+                "Terkunci untuk Bab Berikutnya",
+                "🔒",
+                `Bingkai foto ini sedang disiapkan untuk mengabadikan momen petualangan baru di Map Bab 2.\n\nSelesaikan dulu petualangan di Bab 1 dan kumpulkan 4 foto kenangan lainnya ya!`
+              );
+            } else {
+              this.ui.openDialog(
+                `Bingkai Foto #${p.number} (Belum Ditemukan)`,
+                "Petunjuk Lokasi Foto Kenangan",
+                "📷",
+                `Bingkai foto ini masih kosong menunggumu!\n\n📌 Petunjuk Lokasi:\n${p.locationHint || "Cari di sekitar taman Bab 1"}\n\nJelajahi halaman desa, temukan fotonya, maka foto tersebut akan otomatis dipajang indah di bingkai ini!`
+              );
+            }
           }
         };
         this.interactionManager.register(photoItem);
@@ -838,7 +919,7 @@ class GameApp {
     this.ui.openDialog(npc.name, npc.role, npc.avatarIcon || npc.avatarColor, responseText, returnOptions);
   }
 
-  // Menambahkan item ke dalam 4 slot inventori
+  // Menambahkan item ke dalam tas inventori (12 slot, 4 slot pertama di HUD)
   addItemToInventory(item) {
     if (!item) return false;
     // Cek apakah item sudah ada di dalam salah satu slot
@@ -846,7 +927,7 @@ class GameApp {
     if (existingIndex !== -1) {
       return true;
     }
-    // Cari slot kosong pertama (maksimal 4 slot)
+    // Cari slot kosong pertama (maksimal 12 slot)
     const emptyIndex = this.inventorySlots.findIndex(slot => slot === null);
     if (emptyIndex !== -1) {
       this.inventorySlots[emptyIndex] = item;
@@ -856,7 +937,7 @@ class GameApp {
       this.saveProgress();
       return true;
     } else {
-      this.ui.showToast("⚠️ Kotak inventori penuh (maks 4 slot)!");
+      this.ui.showToast(`⚠️ Tas inventori penuh (maks ${this.inventoryCapacity} slot)!`);
       return false;
     }
   }
@@ -932,10 +1013,10 @@ class GameApp {
 
     const rewardItem = {
       id: "coupon_arcade",
-      name: window.GAME_CONFIG.arcadeConfig.rewardName,
+      name: window.GAME_CONFIG.arcadeConfig.title,
       iconType: "coupon",
       summary: "Kupon hadiah spesial dari mesin arcade retro.",
-      story: window.GAME_CONFIG.arcadeConfig.rewardDesc,
+      story: "Berhasil menyelesaikan permainan Tetris HEYTML PLAY!",
       color: "#e76f51"
     };
     this.addItemToInventory(rewardItem);
@@ -945,6 +1026,74 @@ class GameApp {
       this.ui.arcadeModal.classList.remove("active");
       this.ui.updateModalState();
     }, 1200);
+  }
+
+  onArcadeClaimReward(tier) {
+    if (!tier) return;
+    this.arcadeCompleted = true;
+    const rewardItem = {
+      id: tier.couponId || "voucher_tetris",
+      name: tier.rewardName,
+      icon: tier.icon || "🎁",
+      iconType: "coupon",
+      summary: `Hadiah Arcade Tetris (${tier.badge || "Menang"})`,
+      story: tier.rewardDesc,
+      color: tier.color || "#ffd166"
+    };
+    this.addItemToInventory(rewardItem);
+    this.saveProgress();
+    this.ui.showToast(`🎉 ${tier.rewardName} berhasil diklaim & masuk ke Inventori!`);
+  }
+
+  isPhotoCollected(id) {
+    return Array.isArray(this.collectedPhotos) && this.collectedPhotos.includes(id);
+  }
+
+  collectPhoto(photo) {
+    if (this.isPhotoCollected(photo.id)) return;
+    this.collectedPhotos.push(photo.id);
+
+    // Sembunyikan mesh 3D di dunia luar
+    if (this.world && this.world.collectiblePhotoMeshes) {
+      const pm = this.world.collectiblePhotoMeshes.find(m => m.id === photo.id);
+      if (pm) {
+        if (pm.mesh) pm.mesh.visible = false;
+        if (pm.light) pm.light.visible = false;
+      }
+    }
+
+    // Update foto di Galeri Dinding Rumah Dalam
+    if (this.world && typeof this.world.updateGalleryPhoto === "function") {
+      this.world.updateGalleryPhoto(photo.id);
+    }
+
+    // Masukkan ke inventori jika slot kosong
+    const photoItem = {
+      id: photo.id,
+      name: photo.name,
+      title: photo.title,
+      subtitle: photo.subtitle,
+      image: photo.image,
+      caption: photo.caption,
+      icon: "📸",
+      iconType: "polaroid",
+      summary: photo.summary,
+      story: photo.story,
+      color: "#ffd166"
+    };
+    this.addItemToInventory(photoItem);
+
+    if (window.soundSystem) window.soundSystem.playArcadeWin();
+    this.saveProgress();
+    this.updatePhotoProgressUI();
+    this.ui.showToast(`📸 ${photo.name} ditemukan! Disimpan ke Galeri Rumah & Inventori.`);
+  }
+
+  updatePhotoProgressUI() {
+    const count = this.collectedPhotos ? this.collectedPhotos.length : 0;
+    if (this.ui) {
+      this.ui.updatePhotoProgress(count, 4);
+    }
   }
 
   onPhotoboothPhotoTaken() {
@@ -975,6 +1124,7 @@ class GameApp {
       quest: this.currentQuestIndex,
       inventorySlots: this.inventorySlots ? this.inventorySlots.map(s => s ? s.id : null) : [],
       items: this.collectedItems.map(i => i.id),
+      collectedPhotos: this.collectedPhotos || [],
       hasHouseKey: this.hasKeyInInventory(),
       houseUnlocked: this.houseUnlocked,
       arcadeCompleted: this.arcadeCompleted,
@@ -988,23 +1138,24 @@ class GameApp {
       kakekSpawned: !!this.kakekSpawned
     };
     try {
-      localStorage.setItem("taman_kecil_progress_v5", JSON.stringify(data));
+      localStorage.setItem("taman_kecil_save_v6", JSON.stringify(data));
     } catch (e) {
       console.warn("Gagal menyimpan ke localStorage", e);
     }
   }
 
   loadProgress() {
-    // Hapus data simpanan lama agar tidak ada residu kunci lama
+    // Hapus data simpanan lama agar tidak ada residu inventori atau kunci lama
     try {
       localStorage.removeItem("taman_kecil_progress");
       localStorage.removeItem("taman_kecil_save_v2");
       localStorage.removeItem("taman_kecil_save_v3");
       localStorage.removeItem("taman_kecil_progress_v4");
+      localStorage.removeItem("taman_kecil_progress_v5");
     } catch (e) {}
 
     try {
-      const raw = localStorage.getItem("taman_kecil_progress_v5");
+      const raw = localStorage.getItem("taman_kecil_save_v6");
       if (raw) {
         const data = JSON.parse(raw);
         this.currentQuestIndex = data.quest || 1;
@@ -1015,6 +1166,7 @@ class GameApp {
         this.visitedPaman = !!data.visitedPaman;
         this.visitedDito = !!data.visitedDito;
         this.visitedPakRt = !!data.visitedPakRt;
+        this.collectedPhotos = (data && Array.isArray(data.collectedPhotos)) ? data.collectedPhotos : [];
         this.setKakekVisible(!!data.kakekSpawned);
 
         const cfg = window.GAME_CONFIG;
@@ -1022,13 +1174,47 @@ class GameApp {
           if (id === "item_house_key") return cfg.houseKeyItem;
           const qItem = cfg.questItems.find(it => it.id === id);
           if (qItem) return qItem;
+          if (id && id.startsWith("photo_col_") && cfg.collectiblePhotos) {
+            const cp = cfg.collectiblePhotos.find(p => p.id === id);
+            if (cp) {
+              return {
+                id: cp.id,
+                name: cp.name,
+                title: cp.title,
+                subtitle: cp.subtitle,
+                image: cp.image,
+                caption: cp.caption,
+                icon: "📸",
+                iconType: "polaroid",
+                summary: cp.summary,
+                story: cp.story,
+                color: "#ffd166"
+              };
+            }
+          }
+          if (id && id.startsWith("voucher_tetris_") && cfg.arcadeConfig && cfg.arcadeConfig.scoreTiers) {
+            const tiers = cfg.arcadeConfig.scoreTiers;
+            for (let k in tiers) {
+              if (tiers[k].couponId === id) {
+                return {
+                  id: tiers[k].couponId,
+                  name: tiers[k].rewardName,
+                  icon: tiers[k].icon || "🎁",
+                  iconType: "coupon",
+                  summary: `Hadiah Arcade Tetris (${tiers[k].badge})`,
+                  story: tiers[k].rewardDesc,
+                  color: tiers[k].color || "#ffd166"
+                };
+              }
+            }
+          }
           if (id === "coupon_arcade") {
             return {
               id: "coupon_arcade",
-              name: cfg.arcadeConfig.rewardName,
+              name: cfg.arcadeConfig.title,
               iconType: "coupon",
               summary: "Kupon hadiah spesial dari mesin arcade retro.",
-              story: cfg.arcadeConfig.rewardDesc,
+              story: "Menyelesaikan tantangan arcade!",
               color: "#e76f51"
             };
           }
@@ -1045,10 +1231,10 @@ class GameApp {
           return null;
         };
 
-        // Restore inventorySlots (4 slots)
+        // Restore inventorySlots (12 slots)
         if (Array.isArray(data.inventorySlots)) {
-          this.inventorySlots = [null, null, null, null];
-          data.inventorySlots.slice(0, 4).forEach((itemId, idx) => {
+          this.inventorySlots = new Array(this.inventoryCapacity).fill(null);
+          data.inventorySlots.slice(0, this.inventoryCapacity).forEach((itemId, idx) => {
             if (itemId) {
               const def = findItemDef(itemId);
               if (def) this.inventorySlots[idx] = def;
@@ -1068,6 +1254,15 @@ class GameApp {
           this.houseUnlocked = true;
         }
 
+        // FRESH START AT GAME START: Pada Quest 1 (awal game), inventori WAJIB 100% kosong!
+        if (this.currentQuestIndex <= 1) {
+          this.inventorySlots = new Array(this.inventoryCapacity).fill(null);
+          this.collectedItems = [];
+          this.collectedPhotos = [];
+          this.hasHouseKey = false;
+          this.houseUnlocked = false;
+        }
+
         this.collectedItems = this.inventorySlots.filter(Boolean);
 
         if (this.frontDoorEntity) {
@@ -1081,12 +1276,35 @@ class GameApp {
           }
         });
 
+        if (this.collectedPhotos && this.collectedPhotos.length > 0 && this.world) {
+          this.collectedPhotos.forEach(pid => {
+            if (this.world.updateGalleryPhoto) this.world.updateGalleryPhoto(pid);
+            if (this.world.collectiblePhotoMeshes) {
+              const pm = this.world.collectiblePhotoMeshes.find(m => m.id === pid);
+              if (pm) {
+                if (pm.mesh) pm.mesh.visible = false;
+                if (pm.light) pm.light.visible = false;
+              }
+            }
+          });
+        }
+        this.updatePhotoProgressUI();
+
         if (data.timeOfDay && this.world) {
           this.world.setTimeOfDay(data.timeOfDay);
         }
+      } else {
+        // Data penyimpanan belum ada (fresh start total)
+        this.inventorySlots = new Array(this.inventoryCapacity).fill(null);
+        this.collectedItems = [];
+        this.collectedPhotos = [];
+        this.hasHouseKey = false;
+        this.houseUnlocked = false;
       }
     } catch (e) {
       console.warn("Gagal membaca localStorage", e);
+      this.inventorySlots = new Array(this.inventoryCapacity).fill(null);
+      this.collectedItems = [];
     }
 
     this.updateQuestUI();
@@ -1099,6 +1317,7 @@ class GameApp {
       localStorage.removeItem("taman_kecil_save_v3");
       localStorage.removeItem("taman_kecil_progress_v4");
       localStorage.removeItem("taman_kecil_progress_v5");
+      localStorage.removeItem("taman_kecil_save_v6");
     } catch (e) {}
     window.location.reload();
   }

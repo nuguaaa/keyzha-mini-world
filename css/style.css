@@ -230,6 +230,16 @@ html, body {
   padding: 14px 16px;
 }
 
+/* Top-Left Panel (Quest Tracker, 4-Slot Quickbar, Side Job Tracker) */
+.hud-top-left-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: flex-start;
+  pointer-events: none;
+  max-width: 320px;
+}
+
 /* Top-Left: Quest Tracker Box (Persis Video) */
 .quest-tracker {
   pointer-events: auto;
@@ -1162,9 +1172,18 @@ html, body {
     padding: 10px;
   }
 
+  .hud-top-left-panel {
+    max-width: calc(100% - 130px);
+    gap: 8px;
+  }
+
   .quest-tracker {
-    max-width: calc(100% - 145px);
+    max-width: 100%;
     padding: 8px 10px;
+  }
+
+  .inventory-4slots-grid {
+    grid-template-columns: repeat(3, 1fr);
   }
 
   .quest-title {
@@ -1226,23 +1245,29 @@ html, body {
    4-SLOT INVENTORY BAR HUD & MODAL
    ========================================================================== */
 .hud-inventory-box {
-  position: absolute;
-  top: 130px;
-  left: 18px;
-  background: rgba(251, 246, 234, 0.94);
+  position: relative;
+  background: rgba(251, 246, 234, 0.96);
   border: 2px solid #2b1d0c;
   border-radius: 10px;
-  padding: 6px 10px;
+  padding: 7px 11px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
   cursor: pointer;
   pointer-events: auto;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
-  z-index: 50;
+  z-index: 15;
 }
 
 .hud-inventory-box:hover {
   transform: translateY(-2px);
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+}
+
+.hud-inv-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+  gap: 8px;
 }
 
 .hud-inv-title {
@@ -1251,7 +1276,24 @@ html, body {
   font-weight: 700;
   color: #7a6350;
   letter-spacing: 0.5px;
-  margin-bottom: 4px;
+}
+
+.hud-inv-open-hint {
+  font-family: 'Pixelify Sans', monospace;
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #c78315;
+  background: #f1e4d0;
+  border: 1px solid #d9c5ab;
+  padding: 1px 5px;
+  border-radius: 4px;
+  letter-spacing: 0.3px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.hud-inventory-box:hover .hud-inv-open-hint {
+  background: #ecd4b5;
+  color: #a76b0d;
 }
 
 .hud-inv-slots {
@@ -1295,11 +1337,22 @@ html, body {
   display: block;
 }
 
-/* Modal 4 Slots Grid */
+/* Modal 12 Slots Grid */
+.inventory-subnote {
+  font-size: 11px;
+  color: #7a6350;
+  margin-bottom: 10px;
+  line-height: 1.35;
+  background: #f4ecdc;
+  border: 1px dashed #c2b5a1;
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+
 .inventory-4slots-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
   margin-bottom: 14px;
 }
 
@@ -1307,16 +1360,20 @@ html, body {
   background: #fffdf8;
   border: 2px solid #c2b5a1;
   border-radius: 8px;
-  padding: 10px;
+  padding: 8px 4px 6px 4px;
   text-align: center;
   cursor: pointer;
   transition: all 0.15s ease;
   position: relative;
-  min-height: 78px;
+  min-height: 68px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+}
+
+.inv-slot-card.quick-slot {
+  border-color: #d4a373;
 }
 
 .inv-slot-card:hover {
@@ -1333,39 +1390,46 @@ html, body {
 .inv-slot-card.empty {
   border-style: dashed;
   background: #f7f1e3;
-  opacity: 0.8;
+  opacity: 0.75;
 }
 
 .slot-badge-num {
   position: absolute;
-  top: 4px;
-  left: 6px;
+  top: 3px;
+  left: 4px;
   font-family: 'Pixelify Sans', monospace;
-  font-size: 9px;
+  font-size: 8px;
   font-weight: 700;
   color: #8c735d;
 }
 
 .slot-card-icon {
-  font-size: 26px;
+  font-size: 22px;
   line-height: 1;
-  margin-bottom: 4px;
+  margin: 8px 0 3px 0;
 }
 
 .slot-card-name {
   font-family: 'Pixelify Sans', monospace;
-  font-size: 11.5px;
+  font-size: 10.5px;
   font-weight: 700;
   color: #2b1d0c;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 130px;
+  max-width: 85px;
 }
 
 .slot-card-empty-icon {
-  font-size: 18px;
+  font-size: 16px;
   color: #c2b5a1;
+  margin: 8px 0 3px 0;
+}
+
+.slot-card-empty-name {
+  font-family: 'Pixelify Sans', monospace;
+  font-size: 9.5px;
+  color: #9d8d7b;
 }
 
 .slot-card-empty-name {
@@ -1454,4 +1518,256 @@ html, body {
     font-size: 12px;
     padding: 8px 10px;
   }
+}
+
+/* ==========================================================================
+   SIDE JOB HUD TRACKER & PRATINJAU FOTO INVENTORI
+   ========================================================================== */
+.hud-sidejob-box {
+  position: relative;
+  margin: 0;
+  background: #fdfaf3;
+  border: 2px solid #2b1d0c;
+  border-radius: 8px;
+  padding: 6px 10px;
+  box-shadow: 0 3px 0 #2b1d0c;
+  font-family: 'Pixelify Sans', monospace;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform 0.15s ease;
+  max-width: 220px;
+  display: inline-flex;
+  flex-direction: column;
+}
+
+.hud-sidejob-box:hover {
+  transform: translateY(-2px);
+}
+
+.hud-sidejob-header {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #8c735d;
+  letter-spacing: 0.5px;
+}
+
+.hud-sidejob-progress {
+  font-size: 12px;
+  font-weight: 700;
+  color: #2b1d0c;
+  margin-top: 2px;
+}
+
+/* Pratinjau Foto di Modal Inventori */
+.inv-photo-preview-wrapper {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1.5px dashed #c2b5a1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.inv-photo-thumb {
+  width: 100%;
+  max-height: 150px;
+  object-fit: cover;
+  border: 2.5px solid #2b1d0c;
+  border-radius: 8px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.inv-photo-thumb:hover {
+  transform: scale(1.02);
+}
+
+#btn-inv-view-photo {
+  width: 100%;
+  padding: 8px 12px;
+  font-size: 12px;
+}
+
+/* ==========================================================================
+   ARCADE TETRIS: TIER SKOR & OVERLAY POPUP HADIAH
+   ========================================================================== */
+.arcade-window {
+  position: relative;
+  overflow: hidden;
+}
+
+.arcade-intro-overlay,
+.arcade-result-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(18, 12, 26, 0.96);
+  z-index: 30;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 16px;
+  border-radius: 12px;
+  backdrop-filter: blur(4px);
+  animation: fadeInModal 0.2s ease-out;
+}
+
+.arcade-intro-box,
+.arcade-result-box {
+  max-width: 400px;
+  width: 100%;
+  text-align: center;
+}
+
+.arcade-intro-badge {
+  display: inline-block;
+  background: #39244f;
+  border: 1px solid #ffd166;
+  color: #ffd166;
+  font-family: 'Pixelify Sans', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 12px;
+  margin-bottom: 8px;
+}
+
+.arcade-intro-title {
+  font-family: 'Pixelify Sans', monospace;
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 4px;
+}
+
+.arcade-tier-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 12px 0 14px;
+}
+
+.arcade-tier-card {
+  background: #251b33;
+  border: 1.5px solid #4a3860;
+  border-radius: 8px;
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.arcade-tier-card.tier-low {
+  border-color: #f4a261;
+}
+
+.arcade-tier-card.tier-mid {
+  border-color: #2a9d8f;
+}
+
+.arcade-tier-card.tier-high {
+  border-color: #ffd166;
+  background: #361f49;
+  box-shadow: 0 0 10px rgba(255, 209, 102, 0.25);
+}
+
+.tier-card-badge {
+  font-family: 'Pixelify Sans', monospace;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #ffd166;
+  margin-bottom: 2px;
+}
+
+.tier-card-title {
+  font-family: 'Pixelify Sans', monospace;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.tier-card-desc {
+  font-size: 11px;
+  color: #bfaecb;
+  margin-top: 2px;
+  line-height: 1.35;
+}
+
+.btn-arcade-start {
+  width: 100%;
+  padding: 10px 16px;
+  font-size: 13.5px;
+  margin-top: 4px;
+}
+
+/* Hasil Skor Arcade */
+.arcade-result-title {
+  font-family: 'Pixelify Sans', monospace;
+  font-size: 18px;
+  font-weight: 700;
+  color: #ffd166;
+  margin-bottom: 8px;
+}
+
+.arcade-result-stats {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  font-family: 'Pixelify Sans', monospace;
+  font-size: 13px;
+  color: #ffffff;
+  margin-bottom: 12px;
+}
+
+.arcade-stat-item b {
+  color: #ffd166;
+  font-size: 15px;
+}
+
+.arcade-won-card {
+  background: #361f49;
+  border: 2px solid #ffd166;
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  box-shadow: 0 0 16px rgba(255, 209, 102, 0.35);
+}
+
+.arcade-won-badge {
+  font-family: 'Pixelify Sans', monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #ffd166;
+  margin-bottom: 4px;
+}
+
+.arcade-won-name {
+  font-family: 'Pixelify Sans', monospace;
+  font-size: 16px;
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 6px;
+}
+
+.arcade-won-desc {
+  font-size: 12px;
+  color: #e2d7ec;
+  line-height: 1.45;
+}
+
+.arcade-result-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.arcade-result-actions button {
+  flex: 1;
+}
+
+.btn-arcade-finish {
+  background: #2a9d8f;
+  color: #ffffff;
+  border-color: #68d8d6;
 }

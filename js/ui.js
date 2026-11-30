@@ -68,7 +68,28 @@ class UIManager {
     this.invDetailStory = document.getElementById("inv-detail-story");
     this.hudInventoryBox = document.getElementById("hud-inventory-box");
 
+    // Pratinjau Foto & Side Job Tracker
+    this.invPhotoPreviewWrapper = document.getElementById("inv-photo-preview-wrapper");
+    this.invPhotoThumb = document.getElementById("inv-photo-thumb");
+    this.btnInvViewPhoto = document.getElementById("btn-inv-view-photo");
+    this.hudPhotoProgressText = document.getElementById("hud-photo-progress-text");
+    this.hudPhotoTracker = document.getElementById("hud-photo-tracker");
+    this.currentSelectedItem = null;
+
     this.arcadeModal = document.getElementById("modal-arcade");
+    this.arcadeIntroOverlay = document.getElementById("arcade-intro-overlay");
+    this.arcadeResultOverlay = document.getElementById("arcade-result-overlay");
+    this.btnStartTetris = document.getElementById("btn-start-tetris");
+    this.btnArcadeReplay = document.getElementById("btn-arcade-replay");
+    this.btnArcadeClaim = document.getElementById("btn-arcade-claim");
+    this.arcadeBtnFinish = document.getElementById("arcade-btn-finish");
+    this.arcadeResScore = document.getElementById("arcade-res-score");
+    this.arcadeResLines = document.getElementById("arcade-res-lines");
+    this.arcadeWonBadge = document.getElementById("arcade-won-badge");
+    this.arcadeWonName = document.getElementById("arcade-won-name");
+    this.arcadeWonDesc = document.getElementById("arcade-won-desc");
+    this.lastArcadeTier = null;
+
     this.photoboothModal = document.getElementById("modal-photobooth");
     this.settingsModal = document.getElementById("modal-settings");
     this.photoModal = document.getElementById("modal-photo");
@@ -153,6 +174,32 @@ class UIManager {
       this.hudInventoryBox.addEventListener("click", () => {
         window.soundSystem.playClick();
         this.openInventory();
+      });
+    }
+
+    if (this.hudPhotoTracker) {
+      this.hudPhotoTracker.addEventListener("click", () => {
+        window.soundSystem.playClick();
+        const colCount = this.game.collectedPhotos ? this.game.collectedPhotos.length : 0;
+        this.showToast(`📸 Side Job: ${colCount} / 4 Foto Kenangan Bab 1 berhasil dikumpulkan!`);
+      });
+    }
+
+    if (this.btnInvViewPhoto) {
+      this.btnInvViewPhoto.addEventListener("click", () => {
+        if (this.currentSelectedItem) {
+          window.soundSystem.playClick();
+          this.openPhotoViewer(this.currentSelectedItem);
+        }
+      });
+    }
+
+    if (this.invPhotoThumb) {
+      this.invPhotoThumb.addEventListener("click", () => {
+        if (this.currentSelectedItem) {
+          window.soundSystem.playClick();
+          this.openPhotoViewer(this.currentSelectedItem);
+        }
       });
     }
 
@@ -371,7 +418,7 @@ class UIManager {
         }
       }
     }
-    const count = slots ? slots.filter(Boolean).length : 0;
+    const count = (this.game && this.game.collectedItems) ? this.game.collectedItems.length : (slots ? slots.filter(Boolean).length : 0);
     this.updateInventoryBadge(count);
   }
 
@@ -637,27 +684,35 @@ class UIManager {
     this.updateModalState();
   }
 
-  // --- MODAL INVENTORY (KOTAK INVENTORI 4 SLOT) ---
+  // --- MODAL INVENTORY (TAS LENGKAP & KOTAK PENYIMPANAN) ---
 
   openInventory() {
     const slotsGrid = document.getElementById("inventory-slots-grid") || this.invListEl;
     slotsGrid.innerHTML = "";
-    const slots = this.game.inventorySlots || [null, null, null, null];
+    const totalSlots = (this.game && this.game.inventoryCapacity) ? this.game.inventoryCapacity : 12;
+    const slots = (this.game && this.game.inventorySlots) ? this.game.inventorySlots : new Array(totalSlots).fill(null);
+
+    const filledCount = slots.filter(Boolean).length;
+    const modalTitle = document.getElementById("inventory-modal-title");
+    if (modalTitle) {
+      modalTitle.innerText = `🎒 Tas & Inventori Lengkap (${filledCount} / ${totalSlots} Slot)`;
+    }
 
     let firstFilledItem = null;
 
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < totalSlots; i++) {
       const item = slots[i];
       const slotCard = document.createElement("div");
-      slotCard.className = `inv-slot-card ${item ? "filled" : "empty"}`;
+      const isQuickSlot = i < 4;
+      slotCard.className = `inv-slot-card ${item ? "filled" : "empty"} ${isQuickSlot ? "quick-slot" : ""}`;
 
       if (item) {
         if (!firstFilledItem) firstFilledItem = item;
         const icon = item.icon || (item.id === "item_house_key" ? "🗝️" : item.id === "item_ticket" ? "🎟️" : item.id === "item_polaroid" ? "📸" : (item.id === "coupon_arcade" ? "🕹️" : "🌸"));
         slotCard.innerHTML = `
-          <div class="slot-badge-num">SLOT ${i + 1}</div>
+          <div class="slot-badge-num">SLOT ${i + 1}${isQuickSlot ? " (HUD)" : ""}</div>
           <div class="slot-card-icon">${icon}</div>
-          <div class="slot-card-name">${item.name}</div>
+          <div class="slot-card-name" title="${item.name}">${item.name}</div>
         `;
         slotCard.addEventListener("click", () => {
           document.querySelectorAll(".inv-slot-card").forEach(c => c.classList.remove("active"));
@@ -666,16 +721,17 @@ class UIManager {
         });
       } else {
         slotCard.innerHTML = `
-          <div class="slot-badge-num">SLOT ${i + 1}</div>
+          <div class="slot-badge-num">SLOT ${i + 1}${isQuickSlot ? " (HUD)" : ""}</div>
           <div class="slot-card-icon slot-card-empty-icon">◻</div>
-          <div class="slot-card-name slot-card-empty-name">(Slot Kosong)</div>
+          <div class="slot-card-name slot-card-empty-name">(Kosong)</div>
         `;
         slotCard.addEventListener("click", () => {
           document.querySelectorAll(".inv-slot-card").forEach(c => c.classList.remove("active"));
           slotCard.classList.add("active");
           this.invDetailTitle.innerText = `Slot ${i + 1} (Kosong)`;
-          this.invDetailSummary.innerText = "Slot ini masih kosong.";
-          this.invDetailStory.innerText = "Jelajahi taman desa untuk mengumpulkan kenangan manis atau petunjuk dari Nugua dan warga desa.";
+          this.invDetailSummary.innerText = isQuickSlot ? "Slot cepat di layar utama (HUD) ini masih kosong." : "Slot tambahan di tas ini masih kosong.";
+          this.invDetailStory.innerText = "Jelajahi taman desa untuk mengumpulkan kenangan manis, kupon, atau foto dari Nugua dan warga desa.";
+          if (this.invPhotoPreviewWrapper) this.invPhotoPreviewWrapper.style.display = "none";
         });
       }
       slotsGrid.appendChild(slotCard);
@@ -686,9 +742,10 @@ class UIManager {
       if (firstCard) firstCard.classList.add("active");
       this.showItemDetail(firstFilledItem);
     } else {
-      this.invDetailTitle.innerText = "Kotak Inventori (4 Slot)";
-      this.invDetailSummary.innerText = "Semua 4 slot saat ini masih kosong.";
+      this.invDetailTitle.innerText = "Kotak Inventori";
+      this.invDetailSummary.innerText = `Semua ${totalSlots} slot saat ini masih kosong.`;
       this.invDetailStory.innerText = "Buka surat sambutan di peti depan untuk memulai petualangan mencari kejutan dari Nugua!";
+      if (this.invPhotoPreviewWrapper) this.invPhotoPreviewWrapper.style.display = "none";
     }
 
     this.inventoryModal.classList.add("active");
@@ -696,9 +753,25 @@ class UIManager {
   }
 
   showItemDetail(item) {
+    this.currentSelectedItem = item;
     this.invDetailTitle.innerText = item.name;
     this.invDetailSummary.innerText = item.summary || "";
     this.invDetailStory.innerText = item.story || item.desc || "";
+
+    const isPhoto = !!(item.image || item.iconType === "polaroid" || (item.id && (item.id.includes("photo") || item.id === "item_polaroid")));
+    if (isPhoto && this.invPhotoPreviewWrapper) {
+      this.invPhotoPreviewWrapper.style.display = "flex";
+      const imgSrc = item.image || "assets/photos/collectibles/photo_1.jpg";
+      if (this.invPhotoThumb) this.invPhotoThumb.src = imgSrc;
+    } else if (this.invPhotoPreviewWrapper) {
+      this.invPhotoPreviewWrapper.style.display = "none";
+    }
+  }
+
+  updatePhotoProgress(collectedCount = 0, totalCount = 4) {
+    if (this.hudPhotoProgressText) {
+      this.hudPhotoProgressText.innerText = `Bab 1: ${collectedCount} / ${totalCount} Foto`;
+    }
   }
 
   // --- MODAL ARCADE TETRIS ---
@@ -707,17 +780,28 @@ class UIManager {
     this.arcadeModal.classList.add("active");
     this.updateModalState();
 
+    // Tampilkan overlay intro tier skor & hadiah sebelum main
+    if (this.arcadeIntroOverlay) this.arcadeIntroOverlay.style.display = "flex";
+    if (this.arcadeResultOverlay) this.arcadeResultOverlay.style.display = "none";
+
     const canvas = document.getElementById("arcade-canvas");
     if (!this.game.arcadeGame) {
-      this.game.arcadeGame = new ArcadeGame(canvas, () => {
-        this.game.onArcadeWin();
-      });
+      this.game.arcadeGame = new ArcadeGame(
+        canvas,
+        (tier) => {
+          this.showArcadeResult(this.game.arcadeGame.score, this.game.arcadeGame.linesCleared, tier);
+        },
+        (score, lines, tier) => {
+          this.showArcadeResult(score, lines, tier);
+        }
+      );
 
-      // Kontrol Sentuh di Bawah Papan Layar (Sesuai Video Frame 00:40)
+      // Kontrol Sentuh di Bawah Papan Layar
       const leftBtn = document.getElementById("arcade-btn-left");
       const rightBtn = document.getElementById("arcade-btn-right");
       const rotateBtn = document.getElementById("arcade-btn-rotate");
       const dropBtn = document.getElementById("arcade-btn-drop");
+      const finishBtn = document.getElementById("arcade-btn-finish");
 
       if (leftBtn) {
         leftBtn.addEventListener("touchstart", (e) => { e.preventDefault(); this.game.arcadeGame.moveLeft(); });
@@ -735,9 +819,49 @@ class UIManager {
         dropBtn.addEventListener("touchstart", (e) => { e.preventDefault(); this.game.arcadeGame.hardDrop(); });
         dropBtn.addEventListener("click", () => this.game.arcadeGame.hardDrop());
       }
+      if (finishBtn) {
+        finishBtn.addEventListener("click", () => {
+          if (this.game.arcadeGame && this.game.arcadeGame.isRunning) {
+            this.game.arcadeGame.finishGame();
+          }
+        });
+      }
+
+      // Tombol Mulai di Overlay Intro
+      if (this.btnStartTetris) {
+        this.btnStartTetris.addEventListener("click", () => {
+          window.soundSystem.playClick();
+          if (this.arcadeIntroOverlay) this.arcadeIntroOverlay.style.display = "none";
+          this.game.arcadeGame.start();
+        });
+      }
+
+      // Tombol Main Lagi di Overlay Result
+      if (this.btnArcadeReplay) {
+        this.btnArcadeReplay.addEventListener("click", () => {
+          window.soundSystem.playClick();
+          if (this.arcadeResultOverlay) this.arcadeResultOverlay.style.display = "none";
+          this.game.arcadeGame.start();
+        });
+      }
+
+      // Tombol Klaim Hadiah di Overlay Result
+      if (this.btnArcadeClaim) {
+        this.btnArcadeClaim.addEventListener("click", () => {
+          window.soundSystem.playClick();
+          if (this.lastArcadeTier) {
+            this.game.onArcadeClaimReward(this.lastArcadeTier);
+          }
+          this.arcadeModal.classList.remove("active");
+          this.updateModalState();
+        });
+      }
 
       window.addEventListener("keydown", (e) => {
         if (!this.arcadeModal.classList.contains("active")) return;
+        if (this.arcadeIntroOverlay && this.arcadeIntroOverlay.style.display !== "none") return;
+        if (this.arcadeResultOverlay && this.arcadeResultOverlay.style.display !== "none") return;
+
         if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") this.game.arcadeGame.moveLeft();
         if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") this.game.arcadeGame.moveRight();
         if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") this.game.arcadeGame.rotate();
@@ -745,8 +869,17 @@ class UIManager {
         if (e.key === " ") this.game.arcadeGame.hardDrop();
       });
     }
+  }
 
-    this.game.arcadeGame.start();
+  showArcadeResult(score, lines, tier) {
+    this.lastArcadeTier = tier;
+    if (this.arcadeResScore) this.arcadeResScore.innerText = score;
+    if (this.arcadeResLines) this.arcadeResLines.innerText = lines;
+    if (this.arcadeWonBadge) this.arcadeWonBadge.innerText = tier.badge || "SELAMAT!";
+    if (this.arcadeWonName) this.arcadeWonName.innerText = tier.rewardName;
+    if (this.arcadeWonDesc) this.arcadeWonDesc.innerText = tier.rewardDesc;
+
+    if (this.arcadeResultOverlay) this.arcadeResultOverlay.style.display = "flex";
   }
 
   // --- MODAL PHOTOBOOTH ---

@@ -62,53 +62,71 @@
        HUD LAYER (IN-GAME)
        ====================================================================== -->
     <div class="hud-layer" id="hud-layer">
-      <!-- Top-Left: Quest Tracker Box (Persis Video) -->
-      <div class="quest-tracker" id="quest-tracker-box">
-        <div class="quest-top-row">
-          <div class="quest-star-badge">⭐</div>
-          <div class="quest-chapter" id="quest-chapter">BAB 1 : PAKET 1</div>
-          <div class="quest-progress-bar-bg">
-            <div
-              class="quest-progress-fill"
-              id="quest-progress-fill"
-              style="width: 25%"
-            ></div>
-          </div>
-          <div class="quest-counter" id="quest-step">0 / 6</div>
-        </div>
-        <div class="quest-title" id="quest-title">Sebuah Undangan</div>
-        <div class="quest-sub-box">
-          <div class="quest-exclamation">[ ! ]</div>
-          <div class="quest-sub-content">
-            <div class="quest-sub-title" id="quest-sub-title">
-              01 · SEBUAH UNDANGAN
+      <!-- Top-Left HUD Panel (Quest, 4-Slot Quickbar, Side Job Tracker) -->
+      <div class="hud-top-left-panel">
+        <!-- Top-Left: Quest Tracker Box (Persis Video) -->
+        <div class="quest-tracker" id="quest-tracker-box">
+          <div class="quest-top-row">
+            <div class="quest-star-badge">⭐</div>
+            <div class="quest-chapter" id="quest-chapter">BAB 1 : PAKET 1</div>
+            <div class="quest-progress-bar-bg">
+              <div
+                class="quest-progress-fill"
+                id="quest-progress-fill"
+                style="width: 25%"
+              ></div>
             </div>
-            <div class="quest-desc" id="quest-desc">
-              Baca surat di atas peti pelataran.
+            <div class="quest-counter" id="quest-step">0 / 6</div>
+          </div>
+          <div class="quest-title" id="quest-title">Sebuah Undangan</div>
+          <div class="quest-sub-box">
+            <div class="quest-exclamation">[ ! ]</div>
+            <div class="quest-sub-content">
+              <div class="quest-sub-title" id="quest-sub-title">
+                01 · SEBUAH UNDANGAN
+              </div>
+              <div class="quest-desc" id="quest-desc">
+                Baca surat di atas peti pelataran.
+              </div>
             </div>
           </div>
         </div>
-      </div>
 
-      <!-- 4-Slot Quick Inventory Bar (Kotak Inventori 4 Slot) -->
-      <div
-        class="hud-inventory-box"
-        id="hud-inventory-box"
-        title="Kotak Inventori (4 Slot) · Klik untuk memeriksa barang"
-      >
-        <div class="hud-inv-title">🎒 INVENTORI (4 SLOT)</div>
-        <div class="hud-inv-slots">
-          <div class="hud-slot" id="hud-slot-0" data-slot="0">
-            <span class="slot-num">1</span><span class="slot-icon"></span>
+        <!-- 4-Slot Quick Inventory Bar (Kotak Inventori 4 Slot) -->
+        <div
+          class="hud-inventory-box"
+          id="hud-inventory-box"
+          title="Kotak Inventori (4 Slot) · Klik untuk memeriksa barang"
+        >
+          <div class="hud-inv-header-row">
+            <div class="hud-inv-title">🎒 INVENTORI (4 SLOT)</div>
+            <div class="hud-inv-open-hint" title="Buka semua slot di tas">BUKA TAS ↗</div>
           </div>
-          <div class="hud-slot" id="hud-slot-1" data-slot="1">
-            <span class="slot-num">2</span><span class="slot-icon"></span>
+          <div class="hud-inv-slots">
+            <div class="hud-slot" id="hud-slot-0" data-slot="0">
+              <span class="slot-num">1</span><span class="slot-icon"></span>
+            </div>
+            <div class="hud-slot" id="hud-slot-1" data-slot="1">
+              <span class="slot-num">2</span><span class="slot-icon"></span>
+            </div>
+            <div class="hud-slot" id="hud-slot-2" data-slot="2">
+              <span class="slot-num">3</span><span class="slot-icon"></span>
+            </div>
+            <div class="hud-slot" id="hud-slot-3" data-slot="3">
+              <span class="slot-num">4</span><span class="slot-icon"></span>
+            </div>
           </div>
-          <div class="hud-slot" id="hud-slot-2" data-slot="2">
-            <span class="slot-num">3</span><span class="slot-icon"></span>
-          </div>
-          <div class="hud-slot" id="hud-slot-3" data-slot="3">
-            <span class="slot-num">4</span><span class="slot-icon"></span>
+        </div>
+
+        <!-- Side Job: Koleksi Foto Kenangan Tracker -->
+        <div
+          class="hud-sidejob-box"
+          id="hud-photo-tracker"
+          title="Side Job: Koleksi 8 Foto Kenangan"
+        >
+          <div class="hud-sidejob-header">📸 SIDE JOB: FOTO KENANGAN</div>
+          <div class="hud-sidejob-progress" id="hud-photo-progress-text">
+            Bab 1: 0 / 4 Foto
           </div>
         </div>
       </div>
@@ -236,15 +254,16 @@
     </div>
 
     <!-- ======================================================================
-       MODAL: INVENTORY / KOTAK PENYIMPANAN 4 SLOT
+       MODAL: INVENTORY / TAS LENGKAP & KOTAK PENYIMPANAN
        ====================================================================== -->
     <div class="modal-overlay" id="modal-inventory">
       <div class="modal-window inventory-window">
         <button class="modal-close" title="Tutup">✕</button>
         <div class="inventory-container">
-          <div class="inventory-header">🎒 Kotak Inventori (4 Slot)</div>
+          <div class="inventory-header" id="inventory-modal-title">🎒 Tas & Inventori Lengkap (12 Slot)</div>
+          <div class="inventory-subnote">4 slot pertama adalah quick-slot di HUD layar utama. Klik barang untuk memeriksa detail atau melihat foto kenangan penuh.</div>
           <div class="inventory-4slots-grid" id="inventory-slots-grid">
-            <!-- 4 slot kotak inventori yang dirender dinamis -->
+            <!-- Seluruh slot kotak inventori (12 slot) yang dirender dinamis -->
           </div>
           <div class="inventory-detail-box">
             <div class="inv-detail-title" id="inv-detail-title">
@@ -252,8 +271,12 @@
             </div>
             <div class="inv-detail-summary" id="inv-detail-summary"></div>
             <div class="inv-detail-story" id="inv-detail-story">
-              Klik salah satu dari 4 slot inventori di atas untuk memeriksa
-              barang atau membaca catatan kenangan dari Nugua.
+              Klik salah satu slot inventori di atas untuk memeriksa barang atau membaca catatan kenangan dari Nugua.
+            </div>
+            <!-- Pratinjau Foto & Tombol Lihat Penuh Jika Memilih Foto -->
+            <div class="inv-photo-preview-wrapper" id="inv-photo-preview-wrapper" style="display: none;">
+              <img id="inv-photo-thumb" class="inv-photo-thumb" src="" alt="Pratinjau Foto" />
+              <button class="btn-retro-gold" id="btn-inv-view-photo">🔍 Buka Foto Layar Penuh</button>
             </div>
           </div>
         </div>
@@ -267,6 +290,53 @@
       <div class="modal-window arcade-window">
         <button class="modal-close" title="Tutup">✕</button>
         <div class="arcade-title-bar">★ HEYTML PLAY · TETRIS ★</div>
+
+        <!-- OVERLAY: INFO TIER SKOR & HADIAH (MUNCUL SEBELUM MAIN) -->
+        <div class="arcade-intro-overlay" id="arcade-intro-overlay">
+          <div class="arcade-intro-box">
+            <div class="arcade-intro-badge">✨ TANTANGAN SPESIAL UNTUK KEYZHA ✨</div>
+            <div class="arcade-intro-title">Daftar Hadiah Berdasarkan Skormu:</div>
+            <div class="arcade-tier-cards">
+              <div class="arcade-tier-card tier-low">
+                <div class="tier-card-badge">🥉 SKOR RENDAH (&lt; 500 PT)</div>
+                <div class="tier-card-title">Pelukan Hangat (Hug) 🤗</div>
+                <div class="tier-card-desc">Pelukan paling erat dan hangat dari Nugua kapan pun kamu mau.</div>
+              </div>
+              <div class="arcade-tier-card tier-mid">
+                <div class="tier-card-badge">🥈 SKOR SEDANG (500 - 999 PT)</div>
+                <div class="tier-card-title">Uang Jajan Rp 100.000 💵</div>
+                <div class="tier-card-desc">Uang jajan Rp 100.000 tunai/transfer buat jajan manis favorit Keyzha!</div>
+              </div>
+              <div class="arcade-tier-card tier-high">
+                <div class="tier-card-badge">🥇 SKOR TINGGI (1.000+ PT)</div>
+                <div class="tier-card-title">1 Permintaan Bebas yang Keyzha Mau! 👑✨</div>
+                <div class="tier-card-desc">Golden Ticket! Nugua wajib mengabulkan 1 permintaan apa pun tanpa syarat!</div>
+              </div>
+            </div>
+            <button class="btn-retro-gold btn-arcade-start" id="btn-start-tetris">▶ MULAI MAIN SEKARANG</button>
+          </div>
+        </div>
+
+        <!-- OVERLAY: HASIL SKOR & HADIAH (MUNCUL SETELAH GAME SELESAI) -->
+        <div class="arcade-result-overlay" id="arcade-result-overlay" style="display: none;">
+          <div class="arcade-result-box">
+            <div class="arcade-result-title">🎉 PERMAINAN SELESAI 🎉</div>
+            <div class="arcade-result-stats">
+              <div class="arcade-stat-item">SKOR: <b id="arcade-res-score">0</b></div>
+              <div class="arcade-stat-item">BARIS: <b id="arcade-res-lines">0</b></div>
+            </div>
+            <div class="arcade-won-card" id="arcade-won-card">
+              <div class="arcade-won-badge" id="arcade-won-badge">SELAMAT!</div>
+              <div class="arcade-won-name" id="arcade-won-name">Hadiah Terbuka</div>
+              <div class="arcade-won-desc" id="arcade-won-desc">Deskripsi Hadiah</div>
+            </div>
+            <div class="arcade-result-actions">
+              <button class="btn-retro" id="btn-arcade-replay">🔄 Main Lagi</button>
+              <button class="btn-retro-gold" id="btn-arcade-claim">🎁 Klaim Hadiah & Selesai</button>
+            </div>
+          </div>
+        </div>
+
         <div class="arcade-screen-frame">
           <canvas id="arcade-canvas" width="380" height="290"></canvas>
         </div>
@@ -275,9 +345,8 @@
           <button class="btn-arcade-key" id="arcade-btn-left">◀ KIRI</button>
           <button class="btn-arcade-key" id="arcade-btn-right">KANAN ▶</button>
           <button class="btn-arcade-key" id="arcade-btn-rotate">⟳ PUTAR</button>
-          <button class="btn-arcade-key btn-arcade-drop" id="arcade-btn-drop">
-            ▼ JATUH
-          </button>
+          <button class="btn-arcade-key btn-arcade-drop" id="arcade-btn-drop">▼ JATUH</button>
+          <button class="btn-arcade-key btn-arcade-finish" id="arcade-btn-finish">⏹ KLAIM</button>
         </div>
       </div>
     </div>

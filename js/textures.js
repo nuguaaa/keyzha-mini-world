@@ -29,6 +29,8 @@ class TextureGenerator {
         customTexture.magFilter = THREE.NearestFilter;
         customTexture.minFilter = THREE.NearestFilter;
         customTexture.generateMipmaps = false;
+        if (THREE.sRGBEncoding) customTexture.encoding = THREE.sRGBEncoding;
+        else if (THREE.SRGBColorSpace) customTexture.colorSpace = THREE.SRGBColorSpace;
         if (onLoaded) onLoaded(customTexture);
       },
       undefined,
@@ -38,6 +40,120 @@ class TextureGenerator {
     );
 
     return initialTex;
+  }
+
+  /**
+   * LOADER SPRITE SHEET KHUSUS PLAYER DENGAN CHROMA-KEY HITAM OTOMATIS
+   * Memuat assets/player/character.png di offscreen canvas, menghapus latar belakang
+   * hitam pekat (R, G, B <= darkThreshold menjadi alpha = 0), dan menghasilkan THREE.CanvasTexture
+   * tajam tanpa blur (NearestFilter & zero mipmaps).
+   */
+  loadPlayerSpriteSheetWithChromaKey(path, darkThreshold = 20, fallbackFn, onLoaded) {
+    const initialTex = fallbackFn();
+
+    if (!path || typeof Image === "undefined") {
+      if (onLoaded) onLoaded(initialTex);
+      return initialTex;
+    }
+
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      try {
+        const offCanvas = document.createElement("canvas");
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        offCanvas.width = w;
+        offCanvas.height = h;
+
+        const ctx = offCanvas.getContext("2d", { willReadFrequently: true });
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(img, 0, 0);
+
+        // Hapus latar belakang hitam pekat secara pixel-level
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const data = imgData.data;
+        const total = data.length;
+        const thresh = Math.max(0, Math.min(255, darkThreshold));
+
+        for (let i = 0; i < total; i += 4) {
+          const r = data[i];
+          const g = data[i + 1];
+          const b = data[i + 2];
+          const a = data[i + 3];
+
+          // 1. Bersihkan noise semi-transparan / fringe kompresi di luar outline karakter
+          if (a < 24) {
+            data[i + 3] = 0;
+            continue;
+          }
+
+          // 2. Hapus piksel hitam pekat / abu-abu gelap latar belakang (chroma-key)
+          if (r <= thresh && g <= thresh && b <= thresh) {
+            data[i + 3] = 0;
+          }
+        }
+        ctx.putImageData(imgData, 0, 0);
+
+        const canvasTex = new THREE.CanvasTexture(offCanvas);
+        canvasTex.wrapS = THREE.RepeatWrapping;
+        canvasTex.wrapT = THREE.RepeatWrapping;
+        canvasTex.magFilter = THREE.NearestFilter;
+        canvasTex.minFilter = THREE.NearestFilter;
+        canvasTex.generateMipmaps = false;
+        if (THREE.sRGBEncoding) canvasTex.encoding = THREE.sRGBEncoding;
+        else if (THREE.SRGBColorSpace) canvasTex.colorSpace = THREE.SRGBColorSpace;
+        canvasTex.needsUpdate = true;
+
+        if (onLoaded) onLoaded(canvasTex);
+      } catch (err) {
+        console.warn("Chroma key sprite sheet fallback ke prosedural:", err);
+        if (onLoaded) onLoaded(initialTex);
+      }
+    };
+
+    img.onerror = () => {
+      // Otomatis fallback ke sprite prosedural jika file belum ada atau gagal dimuat
+      if (onLoaded) onLoaded(initialTex);
+    };
+
+    img.src = path;
+    return initialTex;
+  }
+
+  // Tekstur Bayangan Elips Lembut Prosedural (Radial Gradient Halus Tanpa Sudut Persegi Kaku)
+  getSoftShadowTexture() {
+    if (this.cache.softShadow) return this.cache.softShadow;
+    const canvas = document.createElement("canvas");
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = true;
+
+    ctx.clearRect(0, 0, 128, 128);
+    const cx = 64;
+    const cy = 64;
+    const r = 62;
+
+    // Radial gradient lembut memudar dari tengah gelap ke transparan total di tepi (alpha = 0)
+    const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+    grad.addColorStop(0.0, "rgba(0, 0, 0, 0.48)");
+    grad.addColorStop(0.3, "rgba(0, 0, 0, 0.32)");
+    grad.addColorStop(0.6, "rgba(0, 0, 0, 0.14)");
+    grad.addColorStop(0.85, "rgba(0, 0, 0, 0.03)");
+    grad.addColorStop(1.0, "rgba(0, 0, 0, 0.0)");
+
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.magFilter = THREE.LinearFilter;
+    texture.minFilter = THREE.LinearFilter;
+    texture.generateMipmaps = false;
+    this.cache.softShadow = texture;
+    return texture;
   }
 
   createCanvasTexture(width, height, drawFn) {
@@ -552,30 +668,45 @@ class TextureGenerator {
 
   // --- 3. SPRITE KARAKTER & NPC SESUAI VIDEO REFERENSI ---
 
-  // Sprite Pemain: Gadis Berjilbab Sage/Olive Green & Gaun Krem (Sesuai Video)
-  getPlayerSpriteSheet() {
+  // Sprite Pemain Prosedural (Grid 4 Kolom x 5 Baris: Idle, Walk Down, Walk Up, Walk Right, Walk Left)
+  getPlayerSpriteSheet(cols = 4, rows = 5) {
     if (this.cache.playerSheet) return this.cache.playerSheet;
-    this.cache.playerSheet = this.createCanvasTexture(192, 256, (ctx, w, h) => {
-      const fw = 64;
-      const fh = 64;
-      const directions = ["down", "up", "left", "right"];
+    const fw = 64;
+    const fh = 64;
+    const totalW = cols * fw;
+    const totalH = rows * fh;
 
-      directions.forEach((dir, row) => {
-        for (let frame = 0; frame < 3; frame++) {
-          const ox = frame * fw;
-          const oy = row * fh;
+    this.cache.playerSheet = this.createCanvasTexture(totalW, totalH, (ctx, w, h) => {
+      // 5 Baris (rowTop 0 s/d 4):
+      // 0: Idle Depan, 1: Walk Down, 2: Walk Up, 3: Walk Right, 4: Walk Left
+      for (let rowTop = 0; rowTop < rows; rowTop++) {
+        for (let col = 0; col < cols; col++) {
+          const ox = col * fw;
+          const oy = rowTop * fh;
           const cx = ox + 32;
           const cy = oy + 32;
 
-          const step = frame === 1 ? -3 : (frame === 2 ? 3 : 0);
-          const bounce = (frame === 1 || frame === 2) ? -1 : 0;
+          let bounce = 0;
+          let step = 0;
+          let isBlink = false;
+
+          if (rowTop === 0) {
+            // Idle depan: 4 frame loop pelan
+            bounce = (col === 1 || col === 2) ? -1 : 0;
+            isBlink = (col === 2);
+          } else {
+            // Walk (rowTop 1..4): 4 frame walk cycle
+            bounce = (col === 1 || col === 3) ? -1 : 0;
+            step = (col === 1) ? -3 : (col === 3 ? 3 : 0);
+          }
 
           // 1. Kaki & Sepatu Cokelat
           ctx.fillStyle = "#4a3525";
-          if (dir === "down" || dir === "up") {
-            ctx.fillRect(cx - 8, cy + 18 + (frame === 1 ? -2 : 0) + bounce, 6, 7);
-            ctx.fillRect(cx + 2, cy + 18 + (frame === 2 ? -2 : 0) + bounce, 6, 7);
+          if (rowTop === 0 || rowTop === 1 || rowTop === 2) {
+            ctx.fillRect(cx - 8, cy + 18 + (col === 1 ? -2 : 0) + bounce, 6, 7);
+            ctx.fillRect(cx + 2, cy + 18 + (col === 3 ? -2 : 0) + bounce, 6, 7);
           } else {
+            // Samping (Right / Left)
             ctx.fillRect(cx - 4 + step, cy + 18 + bounce, 8, 7);
           }
 
@@ -593,34 +724,39 @@ class TextureGenerator {
           ctx.fillStyle = "#f5eee4";
           ctx.fillRect(cx - 8, cy - 2 + bounce, 16, 8);
 
-          // 4. Jilbab / Hijab Hijau Sage/Olive (Warna di video: #8a9a7b)
+          // 4. Jilbab / Hijab Hijau Sage/Olive
           ctx.fillStyle = "#879879";
 
-          if (dir === "down") {
-            // Wajah & Mata
+          if (rowTop === 0 || rowTop === 1) {
+            // Hadap Depan (Idle / Walk Down)
             ctx.fillStyle = "#ffdfba";
             ctx.fillRect(cx - 7, cy - 14 + bounce, 14, 12);
 
-            // Jilbab membungkus kepala
+            // Jilbab pembungkus kepala
             ctx.fillStyle = "#879879";
-            ctx.fillRect(cx - 9, cy - 20 + bounce, 18, 7); // Atas kepala
-            ctx.fillRect(cx - 10, cy - 17 + bounce, 4, 15); // Kiri wajah
-            ctx.fillRect(cx + 6, cy - 17 + bounce, 4, 15);  // Kanan wajah
+            ctx.fillRect(cx - 9, cy - 20 + bounce, 18, 7);
+            ctx.fillRect(cx - 10, cy - 17 + bounce, 4, 15);
+            ctx.fillRect(cx + 6, cy - 17 + bounce, 4, 15);
 
-            // Ujung kain jilbab menjuntai di bahu
+            // Ujung kain jilbab bahu
             ctx.fillRect(cx - 9, cy - 2 + bounce, 18, 7);
             ctx.fillStyle = "#758668";
             ctx.fillRect(cx - 8, cy + 4 + bounce, 16, 2);
 
-            // Mata Anime / Pixel Ekspresif
+            // Mata Anime / Pixel
             ctx.fillStyle = "#2c1c0e";
-            ctx.fillRect(cx - 5, cy - 11 + bounce, 3, 4);
-            ctx.fillRect(cx + 2, cy - 11 + bounce, 3, 4);
-            ctx.fillStyle = "#ffffff";
-            ctx.fillRect(cx - 5, cy - 11 + bounce, 1, 1);
-            ctx.fillRect(cx + 2, cy - 11 + bounce, 1, 1);
+            if (isBlink) {
+              ctx.fillRect(cx - 5, cy - 9 + bounce, 3, 1);
+              ctx.fillRect(cx + 2, cy - 9 + bounce, 3, 1);
+            } else {
+              ctx.fillRect(cx - 5, cy - 11 + bounce, 3, 4);
+              ctx.fillRect(cx + 2, cy - 11 + bounce, 3, 4);
+              ctx.fillStyle = "#ffffff";
+              ctx.fillRect(cx - 5, cy - 11 + bounce, 1, 1);
+              ctx.fillRect(cx + 2, cy - 11 + bounce, 1, 1);
+            }
 
-            // Rona Pipi Merona Halus
+            // Rona Pipi
             ctx.fillStyle = "#f4a261";
             ctx.fillRect(cx - 6, cy - 6 + bounce, 2, 2);
             ctx.fillRect(cx + 4, cy - 6 + bounce, 2, 2);
@@ -629,16 +765,16 @@ class TextureGenerator {
             ctx.fillStyle = "#b05d5d";
             ctx.fillRect(cx - 1, cy - 5 + bounce, 2, 1);
 
-          } else if (dir === "up") {
-            // Belakang jilbab menutup penuh
+          } else if (rowTop === 2) {
+            // Hadap Belakang (Walk Up)
             ctx.fillStyle = "#879879";
             ctx.fillRect(cx - 9, cy - 20 + bounce, 18, 22);
             ctx.fillStyle = "#758668";
             ctx.fillRect(cx - 7, cy + 1 + bounce, 14, 5);
 
           } else {
-            // Tampak Samping (Left / Right)
-            const isLeft = dir === "left";
+            // Samping: rowTop === 3 (Right) atau rowTop === 4 (Left)
+            const isLeft = (rowTop === 4);
             const faceX = isLeft ? cx - 7 : cx + 2;
             const eyeX = isLeft ? cx - 5 : cx + 3;
 
@@ -658,7 +794,7 @@ class TextureGenerator {
             ctx.fillRect(cx - 6, cy + 2 + bounce, 12, 4);
           }
         }
-      });
+      }
     });
     return this.cache.playerSheet;
   }
@@ -1711,6 +1847,106 @@ class TextureGenerator {
     });
 
     return this.cache[key];
+  }
+
+  // Tekstur Tikar Piknik Gingham / Plaid Manis (Merah Bata & Putih Krem)
+  getPicnicBlanketTexture() {
+    if (this.cache.picnicBlanket) return this.cache.picnicBlanket;
+    this.cache.picnicBlanket = this.createCanvasTexture(64, 64, (ctx, w, h) => {
+      ctx.fillStyle = "#fff8f0";
+      ctx.fillRect(0, 0, w, h);
+      const step = 8;
+      for (let y = 0; y < h; y += step) {
+        for (let x = 0; x < w; x += step) {
+          const isRowEven = (y / step) % 2 === 0;
+          const isColEven = (x / step) % 2 === 0;
+          if (isRowEven && isColEven) {
+            ctx.fillStyle = "#e63946"; // Merah pekat
+          } else if (isRowEven || isColEven) {
+            ctx.fillStyle = "#f28482"; // Merah muda pastel
+          } else {
+            ctx.fillStyle = "#fff8f0"; // Krem
+          }
+          ctx.fillRect(x, y, step, step);
+        }
+      }
+      // Renda keliling tepi tikar
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(1, 1, w - 2, h - 2);
+    });
+    this.cache.picnicBlanket.wrapS = THREE.RepeatWrapping;
+    this.cache.picnicBlanket.wrapT = THREE.RepeatWrapping;
+    return this.cache.picnicBlanket;
+  }
+
+  // Tekstur Bingkai Foto Terkunci / Belum Ditemukan di Galeri Rumah
+  getPhotoPlaceholderTexture(number = 1, chapter = 1, isBab2 = false) {
+    const key = `photo_ph_${number}_${chapter}_${isBab2}`;
+    if (this.cache[key]) return this.cache[key];
+    this.cache[key] = this.createCanvasTexture(128, 96, (ctx, w, h) => {
+      // Background kertas tua elegan
+      ctx.fillStyle = isBab2 ? "#262335" : "#2d241e";
+      ctx.fillRect(0, 0, w, h);
+
+      // Border ornamen emas
+      ctx.strokeStyle = isBab2 ? "#7b68ee" : "#d4af37";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(4, 4, w - 8, h - 8);
+
+      // Siluet kamera vintage di tengah
+      ctx.fillStyle = isBab2 ? "#494266" : "#4a3c31";
+      ctx.beginPath();
+      ctx.arc(w / 2, 38, 16, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ikon kunci / gembok
+      ctx.fillStyle = isBab2 ? "#a594f9" : "#ffd166";
+      ctx.font = "bold 16px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(isBab2 ? "🔒" : "📷", w / 2, 38);
+
+      // Label nomor foto & bab
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 9px monospace";
+      ctx.fillText(`FOTO #${number} · BAB ${chapter}`, w / 2, 64);
+
+      ctx.fillStyle = isBab2 ? "#b8b0d4" : "#e0c9a6";
+      ctx.font = "italic 8px monospace";
+      ctx.fillText(isBab2 ? "(Terkunci: Bab 2)" : "[Belum Ditemukan]", w / 2, 78);
+    });
+    return this.cache[key];
+  }
+
+  // Tekstur Tali Bendera Segitiga Pesta (Carnival Bunting)
+  getPennantBuntingTexture() {
+    if (this.cache.pennantBunting) return this.cache.pennantBunting;
+    this.cache.pennantBunting = this.createCanvasTexture(128, 32, (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      // Tali gantung
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, 4);
+      ctx.bezierCurveTo(32, 10, 96, 10, 128, 4);
+      ctx.stroke();
+
+      // 4 Bendera Segitiga Warna-warni
+      const colors = ["#ff595e", "#ffca3a", "#8ac926", "#1982c4"];
+      const flagW = 28;
+      for (let i = 0; i < 4; i++) {
+        const fx = 6 + i * 30;
+        ctx.fillStyle = colors[i % colors.length];
+        ctx.beginPath();
+        ctx.moveTo(fx, 6);
+        ctx.lineTo(fx + flagW, 7);
+        ctx.lineTo(fx + flagW / 2, 26);
+        ctx.closePath();
+        ctx.fill();
+      }
+    });
+    return this.cache.pennantBunting;
   }
 }
 

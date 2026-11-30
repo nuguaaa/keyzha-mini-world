@@ -6,19 +6,26 @@
  * alur quest bergaya video referensi, surat parchment, dan dialog NPC.
  */
 
-// --- 1. KONFIGURASI CUSTOM ASET (assets/) DENGAN AUTO-FALLBACK AMAN ---
-window.ASSET_CONFIG = {
-  player: {
-    useCustom: true,
-    spritesheet: "assets/player/character.png",
-    cols: 3,
-    rows: 4,
-    down: "assets/player/walk_down.png",
-    up: "assets/player/walk_up.png",
-    left: "assets/player/walk_left.png",
-    right: "assets/player/walk_right.png",
-    singleImage: "assets/player/idle.png"
+// --- 1. KONFIGURASI SPRITE SHEET KARAKTER UTAMA (4 KOLOM x 5 BARIS) ---
+window.PLAYER_SPRITE_CONFIG = {
+  src: "assets/player/character.png",
+  cols: 4,
+  rows: 5,
+  darkThreshold: 20, // Hapus piksel hitam pekat (R, G, B <= threshold) menjadi transparan (alpha = 0)
+  rowsMap: {
+    idle: 0,      // Baris 0 (teratas): animasi diam / idle menghadap depan (4 frame)
+    walkDown: 1,  // Baris 1: animasi jalan ke depan / bawah (4 frame)
+    walkUp: 2,    // Baris 2: animasi jalan ke belakang / atas (4 frame)
+    walkRight: 3, // Baris 3: animasi jalan ke kanan (4 frame)
+    walkLeft: 4   // Baris 4: animasi jalan ke kiri (4 frame)
   },
+  idleFps: 4.0,   // Kecepatan loop santai saat idle
+  walkFps: 8.5    // Kecepatan loop langkah saat berjalan
+};
+
+// --- KONFIGURASI CUSTOM ASET (assets/) DENGAN AUTO-FALLBACK AMAN ---
+window.ASSET_CONFIG = {
+  player: window.PLAYER_SPRITE_CONFIG,
   npcs: {
     paman: { path: "assets/npcs/paman.png", cols: 1, rows: 1 },
     kakek: { path: "assets/npcs/kakek.png", cols: 1, rows: 1 },
@@ -77,7 +84,7 @@ window.GAME_CONFIG = {
       id: "item_ticket",
       name: "Tiket Jalan Santai",
       iconType: "ticket",
-      locationHint: "Di keranjang piknik bangku taman depan",
+      locationHint: "Di dalam keranjang sepeda mint vintage di seberang jembatan kayu barat",
       summary: "Tiket simbolis untuk jalan santai tanpa perlu terburu-buru.",
       story: "Mengingatkan kita bahwa tidak semua hal harus dikejar dengan tergesa-gesa. Terkadang, momen terbaik tercipta saat kita melangkah pelan sambil menikmati percakapan sederhana bersama Nugua.",
       color: "#f6c445"
@@ -86,6 +93,10 @@ window.GAME_CONFIG = {
       id: "item_polaroid",
       name: "Foto Kenangan Hangat",
       iconType: "polaroid",
+      image: "assets/photos/collectibles/photo_1.jpg",
+      title: "Foto Kenangan Hangat",
+      subtitle: "Kenangan Spesial · Nugua & Keyzha",
+      caption: "Foto sederhana yang merekam tawa lepas di sore hari. Kenangan-kenangan kecil seperti inilah yang selalu menghangatkan hati kapan pun kita mengingatnya kembali.",
       locationHint: "Di pelataran kayu samping Photobooth",
       summary: "Potret kecil yang mengabadikan tawa tulus.",
       story: "Foto sederhana yang merekam tawa lepas di sore hari. Kenangan-kenangan kecil seperti inilah yang selalu menghangatkan hati kapan pun kita mengingatnya kembali.",
@@ -277,11 +288,41 @@ window.GAME_CONFIG = {
   // Mini-Game Arcade (Tetris HEYTML PLAY)
   arcadeConfig: {
     title: "HEYTML PLAY · TETRIS",
-    subtitle: "Susun balok, penuhi baris, kejar rekor. Kalau papannya penuh, ada pesan manis yang menunggumu.",
-    targetLines: 2, // 2 baris untuk memicu kemenangan santai
-    targetScore: 200,
-    rewardName: "Kupon Arcade & Pesan Manis Nugua",
-    rewardDesc: "Berhasil menyelesaikan permainan Tetris! Pesan kenangan terbuka untukmu."
+    subtitle: "Raih skor setinggi mungkin untuk membuka hadiah romantis dari Nugua!",
+    targetLines: 2,
+    scoreTiers: {
+      low: {
+        id: "tier_low",
+        maxScore: 499,
+        badge: "🥉 SKOR RENDAH (< 500 PT)",
+        rewardName: "Pelukan Hangat (Hug) Spesial 🤗",
+        rewardDesc: "Keyzha berhak mendapatkan pelukan paling erat dan hangat dari Nugua kapan pun kamu mau!",
+        couponId: "voucher_tetris_hug",
+        icon: "🤗",
+        color: "#f4a261"
+      },
+      mid: {
+        id: "tier_mid",
+        minScore: 500,
+        maxScore: 999,
+        badge: "🥈 SKOR SEDANG (500 - 999 PT)",
+        rewardName: "Uang Jajan Rp 100.000 💵",
+        rewardDesc: "Nugua siap mentransfer atau memberikan uang jajan tunai Rp 100.000 untuk jajan manis favorit Keyzha!",
+        couponId: "voucher_tetris_100k",
+        icon: "💵",
+        color: "#2a9d8f"
+      },
+      high: {
+        id: "tier_high",
+        minScore: 1000,
+        badge: "🥇 SKOR TINGGI (1.000+ PT)",
+        rewardName: "1 Permintaan Bebas Apapun yang Keyzha Mau! 👑✨",
+        rewardDesc: "GOLDEN TICKET! Nugua wajib mengabulkan 1 permintaan bebas apa pun yang Keyzha minta tanpa syarat!",
+        couponId: "voucher_tetris_request",
+        icon: "👑",
+        color: "#e76f51"
+      }
+    }
   },
 
   // Photobooth Studio
@@ -331,82 +372,172 @@ window.GAME_CONFIG = {
     closingSender: "Nugua"
   },
 
-  // Koleksi Foto Kenangan Berbingkai di Dinding Rumah Dalam (Nugua & Keyzha)
-  wallPhotos: [
+  // --- KOLEKSI FOTO KENANGAN TERSEBAR (SIDE JOB: 8 FOTO TOTAL) ---
+  // Bab 1: 4 Foto di Map Taman Kecil
+  // Bab 2: 4 Foto di Map Kedua (Nanti saat Bab 2 dirilis)
+  collectiblePhotos: [
     {
-      id: "photo_wall_1",
-      image: "assets/photos/IMG_5994.JPG",
-      title: "Pelukan & Cubitan Manis",
-      subtitle: "Bingkai Kenangan 01 · Dinding Utara",
-      caption: "Setiap tawa kecil dan keusilan manis ini selalu jadi alasan terbesar kenapa aku selalu bersyukur punya kamu di hidupku, Keyzha.",
-      x: 96.0,
-      y: 2.35,
-      z: 95.06,
-      rotY: 0,
-      width: 2.2,
-      height: 1.47,
-      interactX: 96.0,
-      interactZ: 96.5
+      id: "photo_col_1",
+      number: 1,
+      chapter: 1,
+      name: "Foto Kenangan #1: Tawa di Tepi Sungai",
+      title: "Tawa di Tepi Sungai",
+      subtitle: "Kenangan Bab 1 · Sisi Piknik Tepi Sungai",
+      image: "assets/photos/collectibles/photo_1.jpg",
+      icon: "📸",
+      locationHint: "Di area santai piknik tepi sungai (samping tikar merah-putih)",
+      summary: "Foto manis yang merekam tawa lepas berdua di tepi aliran sungai yang jernih.",
+      story: "Foto sederhana yang merekam tawa lepas kita di sore hari. Kenangan-kenangan kecil seperti inilah yang selalu menghangatkan hati kapan pun kita mengingatnya kembali bersama.",
+      caption: "Tawa tulusmu di tepi sungai selalu jadi melodi paling indah untuk didengar.",
+      x: -6.2,
+      z: 8.5,
+      y: 0.45,
+      // Posisi di Galeri Dinding Rumah Dalam
+      wallPos: { x: 96.0, y: 2.35, z: 95.06, rotY: 0, width: 2.2, height: 1.47, wallName: "Dinding Utara" }
     },
     {
-      id: "photo_wall_2",
-      image: "assets/photos/IMG_5995.JPG",
+      id: "photo_col_2",
+      number: 2,
+      chapter: 1,
+      name: "Foto Kenangan #2: Senyuman di Kebun Bunga",
       title: "Senyuman Paling Teduh",
-      subtitle: "Bingkai Kenangan 02 · Dinding Utara",
-      caption: "Di antara semua hal di dunia, senyumanmu yang paling bisa bikin hariku tenang. Terima kasih sudah selalu jadi tempat pulang ternyaman buat aku.",
-      x: 103.8,
-      y: 2.35,
-      z: 95.06,
-      rotY: 0,
-      width: 2.2,
-      height: 1.47,
-      interactX: 103.8,
-      interactZ: 96.5
+      subtitle: "Kenangan Bab 1 · Sudut Gazebo Bunga",
+      image: "assets/photos/collectibles/photo_2.jpg",
+      icon: "📸",
+      locationHint: "Di antara semak bunga bermekaran dekat gazebo kebun barat",
+      summary: "Potret senyum teduh Keyzha yang selalu membawa rasa damai di segala situasi.",
+      story: "Di antara semerbak bunga yang mekar, senyumanmu selalu menjadi yang paling menyejukkan hati. Terima kasih sudah menjadi tempat ternyaman untuk pulang.",
+      caption: "Di antara semua hal di dunia, senyumanmu yang paling bisa bikin hariku tenang.",
+      x: -14.8,
+      z: -8.5,
+      y: 0.45,
+      wallPos: { x: 103.8, y: 2.35, z: 95.06, rotY: 0, width: 2.2, height: 1.47, wallName: "Dinding Utara" }
     },
     {
-      id: "photo_wall_3",
-      image: "assets/photos/IMG_5996.JPG",
-      title: "Tiga Momen Tawa Lepas",
-      subtitle: "Photostrip 3 Panel · Dinding Barat",
-      caption: "Tiga gaya, tiga tawa, dan jutaan rasa sayang. Kapan pun kita lihat foto ini, semoga kamu selalu ingat betapa bahagianya kita saat bersama.",
-      x: 93.06,
-      y: 2.35,
-      z: 97.2,
-      rotY: Math.PI / 2,
-      width: 2.3,
-      height: 1.53,
-      interactX: 94.4,
-      interactZ: 97.2
+      id: "photo_col_3",
+      number: 3,
+      chapter: 1,
+      name: "Foto Kenangan #3: Ceria di Pelataran Arcade",
+      title: "Keseruan Bersama di Arena Game",
+      subtitle: "Kenangan Bab 1 · Panggung Arcade & Photobooth",
+      image: "assets/photos/collectibles/photo_3.jpg",
+      icon: "📸",
+      locationHint: "Di pelataran festival kayu dekat panggung Arcade & Photobooth",
+      summary: "Foto candid ceria saat bermain dan tertawa bersama di panggung hiburan.",
+      story: "Gaya lucu, keusilan manis, dan rasa bahagia tanpa jeda. Nggak pernah ada momen yang membosankan kalau kita menghabiskan waktu berdua.",
+      caption: "Tiga pose, jutaan tawa, dan rasa sayang yang selalu bertambah setiap harinya.",
+      x: 13.5,
+      z: 3.2,
+      y: 0.45,
+      wallPos: { x: 93.06, y: 2.35, z: 97.2, rotY: Math.PI / 2, width: 2.2, height: 1.47, wallName: "Dinding Barat" }
     },
     {
-      id: "photo_wall_4",
-      image: "assets/photos/IMG_5997.JPG",
-      title: "Photobooth Seru Kita",
-      subtitle: "Photobooth Kenangan · Dinding Barat",
-      caption: "Pose jail berdua di dalam photobooth. Nggak ada momen yang membosankan kalau dihabiskan bareng kamu!",
-      x: 93.06,
-      y: 2.35,
-      z: 101.8,
-      rotY: Math.PI / 2,
-      width: 2.2,
-      height: 1.47,
-      interactX: 94.4,
-      interactZ: 101.8
+      id: "photo_col_4",
+      number: 4,
+      chapter: 1,
+      name: "Foto Kenangan #4: Hangatnya Senja Api Unggun",
+      title: "Kenyamanan di Bawah Cahaya Senja",
+      subtitle: "Kenangan Bab 1 · Area Api Unggun Warga",
+      image: "assets/photos/collectibles/photo_4.jpg",
+      icon: "📸",
+      locationHint: "Di bawah keteduhan pohon rindang dekat area kumpul api unggun",
+      summary: "Kenangan hangat di waktu senja saat duduk bersandar menatap kerlip bintang.",
+      story: "Gemeretak api unggun dan obrolan hangat tanpa henti. Di mana pun kita berada, kehangatan itu selalu ada selama aku berada di sampingmu.",
+      caption: "Hangatnya cinta dan ketenangan yang selalu membuat hati merasa cukup dan bersyukur.",
+      x: 16.8,
+      z: -7.5,
+      y: 0.45,
+      wallPos: { x: 93.06, y: 2.35, z: 101.8, rotY: Math.PI / 2, width: 2.2, height: 1.47, wallName: "Dinding Barat" }
+    },
+
+    // --- BAB 2: MAP KEDUA (4 Foto Terkunci - Segera Hadir di Bab 2) ---
+    {
+      id: "photo_col_5",
+      number: 5,
+      chapter: 2,
+      name: "Foto Kenangan #5: Langkah Babak Baru",
+      title: "Langkah Awal Menuju Tempat Baru",
+      subtitle: "Kenangan Bab 2 · Segera Terbuka di Map Berikutnya",
+      image: "assets/photos/collectibles/photo_5.jpg",
+      icon: "🔒",
+      locationHint: "Terkunci: Foto ini akan tersebar dan dapat dikumpulkan di Map Bab 2 nanti!",
+      summary: "Potret kenangan babak kedua yang menanti untuk dijelajahi.",
+      story: "Babak baru penuh petualangan dan kejutan manis lainnya yang sedang disiapkan Nugua khusus untuk Keyzha di Map Bab 2.",
+      caption: "Perjalanan indah kita belum selesai, masih banyak cerita manis yang akan kita ukir bersama di bab berikutnya!",
+      locked: true,
+      wallPos: { x: 106.94, y: 2.35, z: 96.0, rotY: -Math.PI / 2, width: 2.0, height: 1.35, wallName: "Dinding Timur" }
     },
     {
-      id: "photo_wall_5",
-      image: "assets/photos/IMG_5998.JPG",
-      title: "Hangatnya Bersamamu",
-      subtitle: "Bingkai Kenangan 05 · Dinding Timur",
-      caption: "Taman kecil ini dibangun khusus untuk merayakan setiap detik manis yang pernah dan akan kita lewati bersama. I love you, Keyzha!",
-      x: 106.94,
-      y: 2.35,
-      z: 97.5,
-      rotY: -Math.PI / 2,
-      width: 2.2,
-      height: 1.47,
-      interactX: 105.6,
-      interactZ: 97.5
+      id: "photo_col_6",
+      number: 6,
+      chapter: 2,
+      name: "Foto Kenangan #6: Jejak Petualangan Manis",
+      title: "Jejak Petualangan Kita",
+      subtitle: "Kenangan Bab 2 · Segera Terbuka di Map Berikutnya",
+      image: "assets/photos/collectibles/photo_6.jpg",
+      icon: "🔒",
+      locationHint: "Terkunci: Foto ini akan tersebar dan dapat dikumpulkan di Map Bab 2 nanti!",
+      summary: "Momen seru saat menjelajahi sudut-sudut baru bersama Nugua.",
+      story: "Setiap langkah bersamamu selalu terasa seperti petualangan yang menyenangkan. Nantikan di Bab 2!",
+      caption: "Ke mana pun arah melangkah, selama bergandengan tangan denganmu, setiap jalan terasa indah.",
+      locked: true,
+      wallPos: { x: 106.94, y: 2.35, z: 98.5, rotY: -Math.PI / 2, width: 2.0, height: 1.35, wallName: "Dinding Timur" }
+    },
+    {
+      id: "photo_col_7",
+      number: 7,
+      chapter: 2,
+      name: "Foto Kenangan #7: Momen Paling Berharga",
+      title: "Detik-Detik yang Paling Berharga",
+      subtitle: "Kenangan Bab 2 · Segera Terbuka di Map Berikutnya",
+      image: "assets/photos/collectibles/photo_7.jpg",
+      icon: "🔒",
+      locationHint: "Terkunci: Foto ini akan tersebar dan dapat dikumpulkan di Map Bab 2 nanti!",
+      summary: "Potret kebersamaan yang penuh kehangatan dan rasa syukur mendalam.",
+      story: "Ada begitu banyak hal yang ingin selalu aku jaga, dan yang nomor satu adalah kebahagiaanmu, Keyzha.",
+      caption: "Terima kasih sudah memilih untuk terus melangkah bersama sampai hari ini dan seterusnya.",
+      locked: true,
+      wallPos: { x: 106.94, y: 2.35, z: 101.0, rotY: -Math.PI / 2, width: 2.0, height: 1.35, wallName: "Dinding Timur" }
+    },
+    {
+      id: "photo_col_8",
+      number: 8,
+      chapter: 2,
+      name: "Foto Kenangan #8: Bahagia Selamanya",
+      title: "Selalu Bersamamu, Keyzha",
+      subtitle: "Kenangan Bab 2 · Puncak Koleksi Galeri",
+      image: "assets/photos/collectibles/photo_8.jpg",
+      icon: "🔒",
+      locationHint: "Terkunci: Puncak kenangan yang akan terbuka saat Bab 2 rampung!",
+      summary: "Foto puncak pelengkap galeri kenangan cinta Nugua & Keyzha.",
+      story: "Taman ini hanyalah simbol kecil dari rasa sayang yang begitu besar. I love you to the moon and back, Keyzha!",
+      caption: "Dari awal hingga selamanya, hatiku selalu ada untukmu. Selamat mengoleksi semua kenangan kita!",
+      locked: true,
+      wallPos: { x: 106.94, y: 2.35, z: 103.5, rotY: -Math.PI / 2, width: 2.0, height: 1.35, wallName: "Dinding Timur" }
     }
-  ]
+  ],
+
+  // Koleksi Foto Kenangan Berbingkai di Dinding Rumah Dalam (Nugua & Keyzha)
+  // Menghubungkan secara dinamis ke 8 foto koleksi
+  get wallPhotos() {
+    return this.collectiblePhotos.map(p => ({
+      id: p.id,
+      number: p.number,
+      chapter: p.chapter,
+      image: p.image,
+      title: p.title,
+      subtitle: p.subtitle,
+      caption: p.caption,
+      locationHint: p.locationHint,
+      locked: !!p.locked,
+      x: p.wallPos.x,
+      y: p.wallPos.y,
+      z: p.wallPos.z,
+      rotY: p.wallPos.rotY,
+      width: p.wallPos.width,
+      height: p.wallPos.height,
+      interactX: p.wallPos.x + (p.wallPos.rotY === 0 ? 0 : (p.wallPos.rotY > 0 ? 1.4 : -1.4)),
+      interactZ: p.wallPos.z + (p.wallPos.rotY === 0 ? 1.4 : 0)
+    }));
+  }
 };
