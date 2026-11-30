@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🎮 Diorama Kenangan (HD-2D Diorama Web Game)
+# Diorama Kenangan (HD-2D Diorama Web Game)
 ### **Interactive 3D Procedural Web Game with Canvas Pixel Art & Web Audio Synthesizer**
 
 [![Three.js](https://img.shields.io/badge/Three.js-r128-000000?style=for-the-badge&logo=three.js&logoColor=white)](https://threejs.org)
@@ -16,7 +16,7 @@
 
 ---
 
-## 📌 Studi Kasus Rekayasa (Case Study)
+## Studi Kasus Rekayasa (Case Study)
 
 ### 1. Masalah (The Problem)
 Pengembangan game 3D berbasis web (WebGL) modern kerap mengalami masalah performa dan skalabilitas:
@@ -50,14 +50,14 @@ Pengembangan game 3D berbasis web (WebGL) modern kerap mengalami masalah perform
 ---
 
 ### 3. Hasil & Dampak (Results & Impact)
-- ⚡ **Zero Network Latency**: Ukuran awal transfer aset media adalah **0 byte**. Waktu muat instan (< 1 detik).
-- 🎮 **Performa 60 FPS Konstan**: Rendering ringan berbasis Three.js WebGL yang teroptimasi bahkan pada perangkat smartphone berspesifikasi standar.
-- 💾 **Persistensi Data Lokal**: Progres quest dan koleksi inventaris tersimpan aman di `localStorage` pengguna tanpa memerlukan database server.
-- 📱 **Universal Compatibility**: Berjalan mulus di seluruh browser modern (Chrome, Safari iOS, Firefox, Edge).
+- **Zero Network Latency**: Ukuran awal transfer aset media adalah **0 byte**. Waktu muat instan (< 1 detik).
+- **Performa 60 FPS Konstan**: Rendering ringan berbasis Three.js WebGL yang teroptimasi bahkan pada perangkat smartphone berspesifikasi standar.
+- **Persistensi Data Lokal**: Progres quest dan koleksi inventaris tersimpan aman di `localStorage` pengguna tanpa memerlukan database server.
+- **Universal Compatibility**: Berjalan mulus di seluruh browser modern (Chrome, Safari iOS, Firefox, Edge).
 
 ---
 
-## 🛠️ Arsitektur & Teknologi
+## Arsitektur & Teknologi
 
 | Komponen | Teknologi | Peran & Implementasi |
 | :--- | :--- | :--- |
@@ -70,7 +70,7 @@ Pengembangan game 3D berbasis web (WebGL) modern kerap mengalami masalah perform
 
 ---
 
-## 💻 Panduan Menjalankan & Cara Bermain
+## Panduan Menjalankan & Cara Bermain
 
 Game ini dirancang tanpa memerlukan proses build atau compile (`npm build` tidak diperlukan):
 
@@ -101,14 +101,14 @@ Game ini dirancang tanpa memerlukan proses build atau compile (`npm build` tidak
 
 ---
 
-## 🔒 Keamanan & Kebijakan Kredensial
+## Keamanan & Kebijakan Kredensial
 
 - **Zero Hardcoded Credentials**: Proyek ini merupakan aplikasi client-side murni tanpa API keys, token rahasia, atau data sensitif yang diunggah ke repositori.
 - **Offline Capable**: Dapat dijalankan sepenuhnya tanpa koneksi internet setelah file HTML/JS dimuat.
 
 ---
 
-## 👨‍💻 Kontributor & Lisensi
+## Kontributor & Lisensi
 
 - Dibuat oleh **[Nugua](https://github.com/nuguaaa)**.
 - Mahasiswa Rekayasa Perangkat Lunak Aplikasi (RPLA), **Telkom University**.
