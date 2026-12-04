@@ -8,10 +8,11 @@
  */
 
 class ArcadeGame {
-  constructor(canvasElement, onWinCallback) {
+  constructor(canvasElement, onWinCallback, onGameOverCallback) {
     this.canvas = canvasElement;
     this.ctx = this.canvas.getContext("2d");
     this.onWin = onWinCallback;
+    this.onGameOver = onGameOverCallback;
 
     this.cols = 10;
     this.rows = 20;
@@ -45,6 +46,19 @@ class ArcadeGame {
     this.shapeKeys = ["I", "O", "T", "S", "Z", "J", "L"];
   }
 
+  getRewardTier(score) {
+    const cfg = window.GAME_CONFIG && window.GAME_CONFIG.arcadeConfig;
+    const tiers = cfg && cfg.scoreTiers;
+    if (!tiers) return { badge: "HADIAH", rewardName: "Hadiah Spesial Nugua", rewardDesc: "" };
+    if (score >= (tiers.high.minScore || 1000)) {
+      return tiers.high;
+    } else if (score >= (tiers.mid.minScore || 500)) {
+      return tiers.mid;
+    } else {
+      return tiers.low;
+    }
+  }
+
   start() {
     this.grid = Array.from({ length: this.rows }, () => Array(this.cols).fill(0));
     this.score = 0;
@@ -65,6 +79,19 @@ class ArcadeGame {
     this.isRunning = false;
   }
 
+  finishGame() {
+    if (!this.isRunning) return;
+    this.isRunning = false;
+    this.hasWon = true;
+    const tier = this.getRewardTier(this.score);
+    if (window.soundSystem) window.soundSystem.playArcadeWin();
+    if (this.onGameOver) {
+      this.onGameOver(this.score, this.linesCleared, tier);
+    } else if (this.onWin) {
+      this.onWin(tier);
+    }
+  }
+
   generatePiece() {
     const key = this.shapeKeys[Math.floor(Math.random() * this.shapeKeys.length)];
     const def = this.shapes[key];
@@ -83,10 +110,9 @@ class ArcadeGame {
     this.currentPiece.x = Math.floor((this.cols - this.currentPiece.matrix[0].length) / 2);
     this.currentPiece.y = 0;
 
-    // Cek jika saat spawn sudah tabrakan (papan penuh)
+    // Cek jika saat spawn sudah tabrakan (papan penuh = Game Selesai & Hitung Hadiah)
     if (this.checkCollision(this.currentPiece.x, this.currentPiece.y, this.currentPiece.matrix)) {
-      // Reset papan santai tanpa game over kejam
-      this.grid = Array.from({ length: this.rows }, () => Array(this.cols).fill(0));
+      this.finishGame();
     }
   }
 
@@ -194,16 +220,10 @@ class ArcadeGame {
 
     if (cleared > 0) {
       this.linesCleared += cleared;
-      this.score += cleared * 100;
+      // Sistem Skor Bertingkat: 1 baris = 100, 2 baris = 250, 3 baris = 450, 4 baris (Tetris) = 800
+      const pts = [0, 100, 250, 450, 800];
+      this.score += pts[cleared] || (cleared * 150);
       if (window.soundSystem) window.soundSystem.playArcadeScore();
-
-      if (this.linesCleared >= this.targetLines && !this.hasWon) {
-        this.hasWon = true;
-        if (window.soundSystem) window.soundSystem.playArcadeWin();
-        setTimeout(() => {
-          if (this.onWin) this.onWin();
-        }, 1200);
-      }
     }
   }
 
@@ -307,7 +327,34 @@ class ArcadeGame {
     ctx.fillText("BARIS", 14, 94);
     ctx.fillStyle = "#06d6a0";
     ctx.font = "bold 14px monospace";
-    ctx.fillText(`${this.linesCleared} / ${this.targetLines}`, 14, 112);
+    ctx.fillText(String(this.linesCleared), 14, 112);
+
+    // Indikator Hadiah Terbuka Saat Ini
+    const tier = this.getRewardTier(this.score);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 9px monospace";
+    ctx.fillText("HADIAH TIER", 14, 138);
+
+    ctx.fillStyle = tier.color || "#ffd166";
+    ctx.font = "bold 10px monospace";
+    if (this.score < 500) {
+      ctx.fillText("PELUKAN 🤗", 14, 154);
+      ctx.fillStyle = "#8c735d";
+      ctx.font = "8px monospace";
+      ctx.fillText("Next: 500 pt", 14, 168);
+      ctx.fillText("(Rp 100.000)", 14, 180);
+    } else if (this.score < 1000) {
+      ctx.fillText("RP 100K 💵", 14, 154);
+      ctx.fillStyle = "#8c735d";
+      ctx.font = "8px monospace";
+      ctx.fillText("Next: 1000 pt", 14, 168);
+      ctx.fillText("(Bebas Request!)", 14, 180);
+    } else {
+      ctx.fillText("BEBAS REQUEST! 👑", 14, 154);
+      ctx.fillStyle = "#ffd166";
+      ctx.font = "8px monospace";
+      ctx.fillText("★ TERTINGGI! ★", 14, 168);
+    }
 
     // Panel Informasi Kanan: Balok Berikutnya (Next Piece)
     const nx = gx + gw + 14;
@@ -428,7 +475,7 @@ class PhotoboothSystem {
     // Tanggal & Watermark
     ctx.fillStyle = "#8a7566";
     ctx.font = "11px -apple-system, sans-serif";
-    ctx.fillText(`Taman Kecil · Untuk Keyzha dari Dimas`, outCanvas.width / 2, 492);
+    ctx.fillText(`Taman Kecil · Untuk Keyzha dari Nugua`, outCanvas.width / 2, 492);
 
     return outCanvas.toDataURL("image/png");
   }
